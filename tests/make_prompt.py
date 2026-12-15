@@ -3,6 +3,7 @@
 
   python3 tests/make_prompt.py read <format> <store-root> basic|full [question ids]
   python3 tests/make_prompt.py write <format> <store-root>
+  python3 tests/make_prompt.py write-901 <format> <store-root>    (the four updates and a new person)
   python3 tests/make_prompt.py seed <store-root> <source-file>
   python3 tests/make_prompt.py seed-spec <store-root> <spec-file> <source-file>
 
@@ -31,8 +32,8 @@ def read_prompt(fmt, root, tools, ids):
     return template.format(root=root, entry=ENTRY[fmt], tool_rules=tool_rules, questions=questions)
 
 
-def write_prompt(fmt, root):
-    with open(os.path.join(HERE, "prompts", "write.md")) as fh:
+def write_prompt(fmt, root, name="write"):
+    with open(os.path.join(HERE, "prompts", name + ".md")) as fh:
         template = fh.read()
     with open(os.path.join(HERE, "prompts", "tools-edit-basic.md")) as fh:
         tool_rules = fh.read().rstrip("\n")
@@ -63,8 +64,8 @@ if __name__ == "__main__":
     if len(sys.argv) >= 5 and sys.argv[1] == "read":
         _, _, fmt, root, tools, *ids = sys.argv
         print(read_prompt(fmt, root, tools, ids or SET_A))
-    elif len(sys.argv) == 4 and sys.argv[1] == "write":
-        print(write_prompt(sys.argv[2], sys.argv[3]))
+    elif len(sys.argv) == 4 and sys.argv[1] in ("write", "write-901"):
+        print(write_prompt(sys.argv[2], sys.argv[3], sys.argv[1]))
     elif len(sys.argv) == 5 and sys.argv[1] == "seed-spec":
         print(seed_spec_prompt(sys.argv[2], sys.argv[3], sys.argv[4]))
     elif len(sys.argv) == 4 and sys.argv[1] == "seed":

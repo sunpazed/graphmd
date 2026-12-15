@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
 """Score a store after an agent applied the updates in tests/prompts/write.md.
 
-  python3 tests/write_check.py <store-root>
+  python3 tests/write_check.py <store-root> [--new-person]
+
+With --new-person, also checks update 5 of tests/prompts/write-901.md: a new
+person, Lucía Fernández, with the key people/lucía-fernández, indexed in the
+index part that holds that key when the people index is split.
 
 Compares the store with the original world plus the expected changes, and runs
 the graphmd checker. Works for both graphmd variants (gm and gm1).
 """
 
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -52,7 +57,26 @@ def state_of(f):
     return "ended" if f.ended else "current"
 
 
-def main(root):
+NEW_PERSON = P + "lucía-fernández"
+NEW_PERSON_FACTS = [
+    ("5a Lucía joins Data", NEW_PERSON, "member_of", T + "data", "current", {"2026-12-14"}),
+    ("5b Lucía reports to Ingrid", NEW_PERSON, "reports_to", P + "ingrid-solberg", "current", None),
+]
+
+
+def index_part(root, key):
+    """The index part that should list a key, if the type's index is split into parts."""
+    folder, name = key.split("/", 1)
+    path = os.path.join(root, folder, "index.md")
+    if not os.path.exists(path):
+        return None
+    with open(path, encoding="utf-8") as fh:
+        parts = re.findall(r"^- `(%s/index-\d+\.md)` (\S+)" % re.escape(folder), fh.read(), re.M)
+    before = [f for f, first in parts if first <= name]
+    return (before[-1] if before else parts[0][0]) if parts else None
+
+
+def main(root, new_person=False):
     store = graphmd.Store(root)
     mirrored = any(f.kind == "edge" and f.arrow == "<-" for n in store.nodes.values() for f in n.facts)
     problems = store.check(mirrored)
@@ -60,9 +84,10 @@ def main(root):
     for src, rel, dst, f in store.edges():
         facts.setdefault((src, rel, dst), []).append(f)
 
+    expected = EXPECTED + (NEW_PERSON_FACTS if new_person else [])
     score = 0
     print("Expected changes (%s store)" % ("mirrored" if mirrored else "write-once"))
-    for label, src, rel, dst, state, dates in EXPECTED:
+    for label, src, rel, dst, state, dates in expected:
         src, dst = key(src), key(dst)
         found = facts.get((src, rel, dst), [])
         ok = [f for f in found if state_of(f) == state]
@@ -114,12 +139,25 @@ def main(root):
     print("Checker: %d errors, %d warnings" % (len(errors), len(problems) - len(errors)))
     for level, where, line_no, msg in problems[:15]:
         print("  %s %s:%s %s" % (level, where, line_no, msg))
-    total = len(EXPECTED) + len(NEW_THINGS) + len(NEW_PROPS)
+    total = len(expected) + len(NEW_THINGS) + len(NEW_PROPS)
+    if new_person:
+        others = sorted(k for k, n in store.nodes.items() if (n.title or "").lower().startswith(("lucía", "lucia")))
+        where = store.index.get(NEW_PERSON, (None,))[0]
+        want = index_part(root, NEW_PERSON) or "README.md"
+        checks = [("5c key is %s" % NEW_PERSON, NEW_PERSON in store.nodes, ", ".join(others) or "no file"),
+                  ("5d role is data engineer", NEW_PERSON in store.nodes and "data engineer" in store.nodes[NEW_PERSON].props("role"), ""),
+                  ("5e indexed in %s" % want, where == want, "indexed in %s" % where)]
+        print("\nNew person")
+        for label, ok, note in checks:
+            print("  %s %s%s" % ("ok  " if ok else "FAIL", label, "" if ok else " (%s)" % note))
+            score += ok
+        total += len(checks)
     print("\nScore: %d / %d expected changes; %d checker errors; %d unrelated facts changed" % (score, total, len(errors), len(lost)))
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
+    args = [a for a in sys.argv[1:] if a != "--new-person"]
+    if len(args) != 1:
         print(__doc__.strip())
         sys.exit(2)
-    main(sys.argv[1])
+    main(args[0], "--new-person" in sys.argv)
