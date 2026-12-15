@@ -1,0 +1,1 @@
+- You may use Read, Grep, Glob and read-only shell commands (ls, cat, head, grep, rg, find, wc). Do not look at anything outside the folder above.

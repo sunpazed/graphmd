@@ -1,0 +1,1 @@
+- Use only the Read tool. It can read a whole file, or a range of lines using offset and limit. Do not use any other tool: no Bash, Grep, Glob, search or directory listing. To open a file you must work out its path from what you have already read.
