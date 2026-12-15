@@ -18,12 +18,12 @@ One file per thing. The folder is its type; the path is its id.
 # Payments team
 Billing, invoicing and the ledger.
 
-- aka: pay team
+- aka = pay team
 - slack: #team-payments
 
-- member_of <- [[people/alice-chen]] (from 2023-06-01)
-- ~~member_of <- [[people/sam-patel]]~~ (from 2022-02-01, until 2024-09-30)
-- leads <- [[people/deepa-raman]] (from 2022-01-01)
+- member_of <- [[people/alice-chen]] (2023-06-01/..)
+- ~~member_of <- [[people/sam-patel]]~~ (2022-02-01/2024-09-30)
+- leads <- [[people/deepa-raman]] (2022-01-01/..)
 - owned_by <- [[services/billing-api]]
 ```
 
@@ -34,9 +34,9 @@ Billing, invoicing and the ledger.
 Senior engineer.
 
 - role: senior engineer
-- member_of -> [[teams/platform]] (from 2024-10-01)
-- ~~member_of -> [[teams/payments]]~~ (from 2022-02-01, until 2024-09-30)
-- reports_to -> [[people/tomas-herrera]] (from 2024-10-01)
+- member_of -> [[teams/platform]] (2024-10-01/..)
+- ~~member_of -> [[teams/payments]]~~ (2022-02-01/2024-09-30)
+- reports_to -> [[people/tomás-herrera]] (2024-10-01/..)
 ```
 
 - Each `- ` line is one fact.
@@ -60,7 +60,8 @@ See [docs/results.md](docs/results.md) for the full results. In short:
 | [docs/goals.md](docs/goals.md)           | The problem, goals, design parameters and targets                         |
 | [docs/prior-art.md](docs/prior-art.md)   | RelateDB, db.md, Basic Memory, IWE, the MCP memory server, Zep and others |
 | [docs/approach.md](docs/approach.md)     | The design and the reasons for each choice                                |
-| [docs/spec.md](docs/spec.md)             | The format, exactly                                                       |
+| [SPEC.md](SPEC.md)                       | The format, exactly: one file, version 0.4                                |
+| [docs/spec-0.1.md](docs/spec-0.1.md)     | Version 0.1 of the format, as tested in round 1                           |
 | [docs/tests.md](docs/tests.md)           | How the design was tested                                                 |
 | [docs/results.md](docs/results.md)       | What the tests showed, round by round, and what changed                   |
 | [seed/README.md](seed/README.md)         | The file a new store starts from                                          |

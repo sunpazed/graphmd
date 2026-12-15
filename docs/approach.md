@@ -1,6 +1,6 @@
 # Approach
 
-This document explains the design and why each choice was made. The exact rules are in [spec.md](spec.md). How each choice was tested, and what changed as a result, is in [results.md](results.md).
+This document explains the design and why each choice was made. The exact rules are in [SPEC.md](../SPEC.md). How each choice was tested, and what changed as a result, is in [results.md](results.md).
 
 ## The main idea: the agent's file tools are the query engine
 
@@ -51,16 +51,16 @@ We accept these costs because of what they buy. A reverse lookup ("which service
 
 Readers already know what markdown symbols mean, so we use them with that meaning instead of adding new syntax:
 
-| Symbol              | Meaning in graphmd          | Why                                                             |
-| ------------------- | --------------------------- | --------------------------------------------------------------- |
-| `# Title`           | The thing's name            | Markdown title                                                  |
-| `- `                | One fact                    | A list item                                                     |
-| `[[path]]`          | A link to another thing     | Wiki link, as used in Obsidian and other wikis                  |
-| `~~text~~`          | This fact is no longer true | Struck-out text reads as "no longer valid" to people and models |
-| `(from …, until …)` | Details about the fact      | Brackets read as extra information                              |
-| `## Notes`          | Free text, not facts        | A section heading                                               |
+| Symbol                    | Meaning in graphmd                                                           | Why                                                             |
+| ------------------------- | ---------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `# Title`                 | The thing's name                                                             | Markdown title                                                  |
+| `- `                      | One fact                                                                     | A list item                                                     |
+| `[[path]]`                | A link to another thing                                                      | Wiki link, as used in Obsidian and other wikis                  |
+| `~~text~~`                | This fact is no longer true                                                  | Struck-out text reads as "no longer valid" to people and models |
+| `(2022-02-01/2024-09-30)` | Details about the fact, such as when it was true (ISO 8601 dates and ranges) | Brackets read as extra information                              |
+| `## Notes`                | Free text, not facts                                                         | A section heading                                               |
 
-The only new symbols are the arrows `->` and `<-`, which show the direction of a relationship.
+Three symbols are new: the arrows `->` and `<-`, which show the direction of a relationship; `=`, which marks another name (`- aka = Sammy`); and `!`, which marks a fact that was never true and comes before the reason. Each is ASCII punctuation, so the format has no words of its own and works in any language.
 
 ## Why a seed file
 
@@ -80,7 +80,7 @@ Because the rules live inside the store, an agent needs no outside instructions.
 ## Why the cost of a read stays bounded
 
 - Each thing's file holds only its own facts, so its size depends on how connected the thing is, not on the size of the store.
-- The checker warns when a file passes 80 lines. Splitting large files is described in [spec.md](spec.md).
+- The checker warns when a file passes 80 lines. Splitting large files is described in [SPEC.md](../SPEC.md).
 - The index is the only file that grows with the store. When it gets long it is split by type and then by first letter, so finding a thing costs a few small reads instead of one large one. This is tested in round 3.
 - File names come from names (`Alice Chen` → `people/alice-chen.md`), so an agent that knows a thing's name and type can often open its file without reading the index at all.
 
