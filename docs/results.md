@@ -8,29 +8,29 @@ What the tests in [tests.md](tests.md) showed, round by round, and what we chang
 
 ### Tests that need no agent
 
-| Check | Result |
-|-------|--------|
-| Round trip: parse the graphmd store and compare with the world | 89 of 89 things, 252 of 252 relationships with their dates, all properties. Nothing missing, nothing extra. |
-| Checker on the generated store | 0 errors, 0 warnings |
-| Checker tests ([tests/test_tool.py](../tests/test_tool.py)) | Finds deleted mirror lines (19 of 19), mirrors that differ, broken links, bad dates, struck-out facts with no end date, links between the wrong types of thing, and unindexed files. `fix` restored the deleted mirror lines and gave back the same graph. |
+| Check                                                          | Result                                                                                                                                                                                                                                                     |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Round trip: parse the graphmd store and compare with the world | 89 of 89 things, 252 of 252 relationships with their dates, all properties. Nothing missing, nothing extra.                                                                                                                                                |
+| Checker on the generated store                                 | 0 errors, 0 warnings                                                                                                                                                                                                                                       |
+| Checker tests ([tests/test_tool.py](../tests/test_tool.py))    | Finds deleted mirror lines (19 of 19), mirrors that differ, broken links, bad dates, struck-out facts with no end date, links between the wrong types of thing, and unindexed files. `fix` restored the deleted mirror lines and gave back the same graph. |
 
 **Size of the same 89 things in each format:**
 
-| Format | Tokens | Files | Entry file |
-|--------|-------:|------:|-----------:|
-| graphmd | 12,829 | 90 | 2,796 |
-| graphmd, write once | 8,839 | 90 | 2,717 |
-| JSON lines | 10,394 | 1 | 10,394 |
-| Prose notes | 7,460 | 90 | 1,694 |
+| Format              | Tokens | Files | Entry file |
+| ------------------- | -----: | ----: | ---------: |
+| graphmd             | 12,829 | 90    | 2,796      |
+| graphmd, write once | 8,839  | 90    | 2,717      |
+| JSON lines          | 10,394 | 1     | 10,394     |
+| Prose notes         | 7,460  | 90    | 1,694      |
 
 Writing every relationship twice makes graphmd 45% larger than the write-once variant and 23% larger than JSON lines. That is within the target of 1.5 times JSON lines (M7).
 
 **Read-cost model (basic tools, shortest path to each answer, entry file included):**
 
-| | graphmd | write once | JSON lines | prose |
-|---|---:|---:|---:|---:|
-| Median tokens per question | 3,103 | 3,906 | 10,394 | 7,460 |
-| Worst question | 5,417 | 6,020 | 10,394 | 7,460 |
+|                            | graphmd | write once | JSON lines | prose |
+| -------------------------- | ------: | ---------: | ---------: | ----: |
+| Median tokens per question | 3,103   | 3,906      | 10,394     | 7,460 |
+| Worst question             | 5,417   | 6,020      | 10,394     | 7,460 |
 
 For graphmd, most of the cost is the README with its index (2,796 tokens). Each question then adds 100 to 2,600 tokens.
 
@@ -38,16 +38,16 @@ For graphmd, most of the cost is the README with its index (2,796 tokens). Each 
 
 Opus, 12 questions per run, one run per condition.
 
-| Run | Format | Tools | Correct | Reads or searches | Data read | Agent tokens | Time |
-|-----|--------|-------|--------:|------------------:|----------:|-------------:|-----:|
-| r1 | graphmd | basic | 12 | 25 | 6,223 | 63,924 (35k) | 158 s |
-| r2 | graphmd, write once | basic | 12 | 54 | 7,234 | 78,316 (49k) | 254 s |
-| r3 | JSON lines | basic | 12 | 1 | 10,394 | 62,317 (33k) | 94 s |
-| r4 | prose | basic | 12 | 69 | 6,487 | 75,981 (47k) | 235 s |
-| r5 | graphmd | full | 12 | 14 | about 7,000 | 75,870 (47k) | 259 s |
-| r6 | graphmd, write once | full | 12 | 13 | 6,223 | 83,365 (54k) | 245 s |
-| r7 | JSON lines | full | 12 | 7 | 8,652 | 71,250 (42k) | 169 s |
-| r8 | prose | full | 12 | 6 | 6,202 | 77,144 (48k) | 204 s |
+| Run | Format              | Tools | Correct | Reads or searches | Data read   | Agent tokens | Time  |
+| --- | ------------------- | ----- | ------: | ----------------: | ----------: | -----------: | ----: |
+| r1  | graphmd             | basic | 12      | 25                | 6,223       | 63,924 (35k) | 158 s |
+| r2  | graphmd, write once | basic | 12      | 54                | 7,234       | 78,316 (49k) | 254 s |
+| r3  | JSON lines          | basic | 12      | 1                 | 10,394      | 62,317 (33k) | 94 s  |
+| r4  | prose               | basic | 12      | 69                | 6,487       | 75,981 (47k) | 235 s |
+| r5  | graphmd             | full  | 12      | 14                | about 7,000 | 75,870 (47k) | 259 s |
+| r6  | graphmd, write once | full  | 12      | 13                | 6,223       | 83,365 (54k) | 245 s |
+| r7  | JSON lines          | full  | 12      | 7                 | 8,652       | 71,250 (42k) | 169 s |
+| r8  | prose               | full  | 12      | 6                 | 6,202       | 77,144 (48k) | 204 s |
 
 What this shows:
 

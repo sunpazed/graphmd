@@ -55,19 +55,19 @@ See [docs/results.md](docs/results.md) for the full results. In short:
 
 ## Repository layout
 
-| Path | What it is |
-|------|------------|
-| [docs/goals.md](docs/goals.md) | The problem, goals, design parameters and targets |
-| [docs/prior-art.md](docs/prior-art.md) | RelateDB, db.md, Basic Memory, IWE, the MCP memory server, Zep and others |
-| [docs/approach.md](docs/approach.md) | The design and the reasons for each choice |
-| [docs/spec.md](docs/spec.md) | The format, exactly |
-| [docs/tests.md](docs/tests.md) | How the design was tested |
-| [docs/results.md](docs/results.md) | What the tests showed, round by round, and what changed |
-| [seed/README.md](seed/README.md) | The file a new store starts from |
-| [examples/larkspur/](examples/larkspur/) | An example store: 89 things and 252 relationships at a fictional company |
-| [tools/graphmd.py](tools/graphmd.py) | Checker and repair tool (Python standard library only) |
-| [tests/](tests/) | Test world, format generators, questions, prompts and scoring scripts |
-| [AGENTS.md](AGENTS.md) | Instructions for AI agents working with a store or in this repository |
+| Path                                     | What it is                                                                |
+| ---------------------------------------- | ------------------------------------------------------------------------- |
+| [docs/goals.md](docs/goals.md)           | The problem, goals, design parameters and targets                         |
+| [docs/prior-art.md](docs/prior-art.md)   | RelateDB, db.md, Basic Memory, IWE, the MCP memory server, Zep and others |
+| [docs/approach.md](docs/approach.md)     | The design and the reasons for each choice                                |
+| [docs/spec.md](docs/spec.md)             | The format, exactly                                                       |
+| [docs/tests.md](docs/tests.md)           | How the design was tested                                                 |
+| [docs/results.md](docs/results.md)       | What the tests showed, round by round, and what changed                   |
+| [seed/README.md](seed/README.md)         | The file a new store starts from                                          |
+| [examples/larkspur/](examples/larkspur/) | An example store: 89 things and 252 relationships at a fictional company  |
+| [tools/graphmd.py](tools/graphmd.py)     | Checker and repair tool (Python standard library only)                    |
+| [tests/](tests/)                         | Test world, format generators, questions, prompts and scoring scripts     |
+| [AGENTS.md](AGENTS.md)                   | Instructions for AI agents working with a store or in this repository     |
 
 ## Using it
 

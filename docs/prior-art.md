@@ -98,15 +98,15 @@ Zep's blog post argues that markdown memory works for one agent and one user, bu
 
 ## Text formats for graphs
 
-| Format | Example | Notes |
-|--------|---------|-------|
-| N-Triples / Turtle (RDF) | `:alice :memberOf :payments .` | One fact per line in N-Triples, which is easy to search. Properties on an edge need extra nodes. Hard for people to read at scale. |
-| Graphviz DOT | `alice -> payments [label="member_of"];` | Made for drawing graphs. Readable, but not meant for storing facts. |
-| Cypher patterns | `(alice)-[:MEMBER_OF {since: 2023}]->(payments)` | Well known to language models and very clear about direction. More punctuation than we need. |
-| JSON lines | see the MCP memory server above | Repeats every key on every line, so it uses many tokens. |
-| TOON | `rows[3]{name}:` followed by one value per line | Saves 30–40% of tokens on uniform tables. [Independent tests](https://arxiv.org/abs/2603.03306) found the accuracy gains reported by its authors do not always hold. |
-| Obsidian + Dataview | `[[Payments]]`, `team:: [[Payments]]` | Readable and widely used. Backlinks are computed by the app, not stored in the files. |
-| GNU recutils | `Name: Alice` blocks separated by blank lines | A plain text database with a schema and query tools. Records span several lines. |
+| Format                   | Example                                          | Notes                                                                                                                                                                |
+| ------------------------ | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| N-Triples / Turtle (RDF) | `:alice :memberOf :payments .`                   | One fact per line in N-Triples, which is easy to search. Properties on an edge need extra nodes. Hard for people to read at scale.                                   |
+| Graphviz DOT             | `alice -> payments [label="member_of"];`         | Made for drawing graphs. Readable, but not meant for storing facts.                                                                                                  |
+| Cypher patterns          | `(alice)-[:MEMBER_OF {since: 2023}]->(payments)` | Well known to language models and very clear about direction. More punctuation than we need.                                                                         |
+| JSON lines               | see the MCP memory server above                  | Repeats every key on every line, so it uses many tokens.                                                                                                             |
+| TOON                     | `rows[3]{name}:` followed by one value per line  | Saves 30–40% of tokens on uniform tables. [Independent tests](https://arxiv.org/abs/2603.03306) found the accuracy gains reported by its authors do not always hold. |
+| Obsidian + Dataview      | `[[Payments]]`, `team:: [[Payments]]`            | Readable and widely used. Backlinks are computed by the app, not stored in the files.                                                                                |
+| GNU recutils             | `Name: Alice` blocks separated by blank lines    | A plain text database with a schema and query tools. Records span several lines.                                                                                     |
 
 ## What is missing
 

@@ -13,16 +13,16 @@ graphmd copies that idea into plain files:
 
 With these two rules, every graph operation is a sequence of file reads that starts from one known file:
 
-| Graph operation | How an agent does it with basic tools |
-|-----------------|---------------------------------------|
+| Graph operation                    | How an agent does it with basic tools                                       |
+| ---------------------------------- | --------------------------------------------------------------------------- |
 | Find a thing by name or other name | Read the index in `README.md`, which lists every thing with its other names |
-| Properties of a thing | Read its file |
-| Relationships out of a thing | Read its file; look for `->` lines |
-| Relationships into a thing | Read its file; look for `<-` lines |
-| Follow a path of N steps | N+1 file reads, one per thing on the path |
-| What was true on a date | Read the file; compare the `from` and `until` dates on each line |
-| Add a fact | Edit one line in each of the two files |
-| End a fact | Strike out the line in both files and add an `until` date |
+| Properties of a thing              | Read its file                                                               |
+| Relationships out of a thing       | Read its file; look for `->` lines                                          |
+| Relationships into a thing         | Read its file; look for `<-` lines                                          |
+| Follow a path of N steps           | N+1 file reads, one per thing on the path                                   |
+| What was true on a date            | Read the file; compare the `from` and `until` dates on each line            |
+| Add a fact                         | Edit one line in each of the two files                                      |
+| End a fact                         | Strike out the line in both files and add an `until` date                   |
 
 An agent that can search (`grep`) can skip the index and find all mentions of a thing at once. But it does not need to.
 
@@ -51,14 +51,14 @@ We accept these costs because of what they buy. A reverse lookup ("which service
 
 Readers already know what markdown symbols mean, so we use them with that meaning instead of adding new syntax:
 
-| Symbol | Meaning in graphmd | Why |
-|--------|--------------------|-----|
-| `# Title` | The thing's name | Markdown title |
-| `- ` | One fact | A list item |
-| `[[path]]` | A link to another thing | Wiki link, as used in Obsidian and other wikis |
-| `~~text~~` | This fact is no longer true | Struck-out text reads as "no longer valid" to people and models |
-| `(from …, until …)` | Details about the fact | Brackets read as extra information |
-| `## Notes` | Free text, not facts | A section heading |
+| Symbol              | Meaning in graphmd          | Why                                                             |
+| ------------------- | --------------------------- | --------------------------------------------------------------- |
+| `# Title`           | The thing's name            | Markdown title                                                  |
+| `- `                | One fact                    | A list item                                                     |
+| `[[path]]`          | A link to another thing     | Wiki link, as used in Obsidian and other wikis                  |
+| `~~text~~`          | This fact is no longer true | Struck-out text reads as "no longer valid" to people and models |
+| `(from …, until …)` | Details about the fact      | Brackets read as extra information                              |
+| `## Notes`          | Free text, not facts        | A section heading                                               |
 
 The only new symbols are the arrows `->` and `<-`, which show the direction of a relationship.
 

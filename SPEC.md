@@ -51,19 +51,19 @@ Sam Patel, also called Sammy, has been a member of the Platform team since 1 Oct
 
 ## Concepts
 
-| Term | Meaning |
-|------|---------|
-| Store | A folder that holds one graph. |
-| Thing | Anything the store records: a person, a team, a place, an event. One file each. |
-| Type | A kind of thing. Each type has one folder. |
-| Key | A thing's folder and file name, without `.md`: `people/sam-patel`. It identifies the thing and never changes. |
-| Name | The thing's `# ` line. A thing can also have other names. |
-| Fact | One line in a thing's file that starts with `- `, above the first `## ` heading. |
-| Property | A fact that gives a value: `- role: senior engineer`. |
-| Relationship | A named, directed fact that links two things: `- member_of -> [[teams/platform]]`. |
-| Details | Brackets at the end of a fact: when it was true, and anything else about it. |
-| Note | Text that is kept but is not part of the graph. |
-| Index | A list of every thing, used to find things by name. |
+| Term         | Meaning                                                                                                       |
+| ------------ | ------------------------------------------------------------------------------------------------------------- |
+| Store        | A folder that holds one graph.                                                                                |
+| Thing        | Anything the store records: a person, a team, a place, an event. One file each.                               |
+| Type         | A kind of thing. Each type has one folder.                                                                    |
+| Key          | A thing's folder and file name, without `.md`: `people/sam-patel`. It identifies the thing and never changes. |
+| Name         | The thing's `# ` line. A thing can also have other names.                                                     |
+| Fact         | One line in a thing's file that starts with `- `, above the first `## ` heading.                              |
+| Property     | A fact that gives a value: `- role: senior engineer`.                                                         |
+| Relationship | A named, directed fact that links two things: `- member_of -> [[teams/platform]]`.                            |
+| Details      | Brackets at the end of a fact: when it was true, and anything else about it.                                  |
+| Note         | Text that is kept but is not part of the graph.                                                               |
+| Index        | A list of every thing, used to find things by name.                                                           |
 
 ## A store
 
@@ -87,15 +87,15 @@ Each folder holds one type of thing. Each thing's file is `<folder>/<name>.md`. 
 
 ## Facts
 
-| Line | Kind |
-|------|------|
-| `- role: senior engineer` | Property. The key is one word with no spaces, then `: `, then the value. |
-| `- aka = Sammy` | Another name for this thing. One per line. |
-| `- same_as = [[people/sam-patel]]` | This thing is the same as the linked thing, which holds its facts (see Merge, below). |
-| `- member_of -> [[teams/platform]]` | Relationship from this thing to the linked thing: Sam is a member of Platform. |
-| `- member_of <- [[people/sam-patel]]` | Relationship from the linked thing to this thing: Sam is a member of this team. |
-| `- [[teams/platform.member_of]]` | More facts about this thing are in that file (see [Growing](#growing)). |
-| Any other `- ` line | A note. |
+| Line                                  | Kind                                                                                  |
+| ------------------------------------- | ------------------------------------------------------------------------------------- |
+| `- role: senior engineer`             | Property. The key is one word with no spaces, then `: `, then the value.              |
+| `- aka = Sammy`                       | Another name for this thing. One per line.                                            |
+| `- same_as = [[people/sam-patel]]`    | This thing is the same as the linked thing, which holds its facts (see Merge, below). |
+| `- member_of -> [[teams/platform]]`   | Relationship from this thing to the linked thing: Sam is a member of Platform.        |
+| `- member_of <- [[people/sam-patel]]` | Relationship from the linked thing to this thing: Sam is a member of this team.       |
+| `- [[teams/platform.member_of]]`      | More facts about this thing are in that file (see [Growing](#growing)).               |
+| Any other `- ` line                   | A note.                                                                               |
 
 - A relationship name is one word with no spaces.
 - `->` always means the thing whose file this is comes first in the sentence. `<-` means the linked thing comes first.
@@ -114,15 +114,15 @@ A fact can end with details in brackets, separated by `, `:
 - ~~managed_by -> [[people/yuki-sato]]~~ (2023-01-01/.. ! entered for the wrong customer)
 ```
 
-| Detail | Meaning |
-|--------|---------|
-| `2022-02-01/2024-09-30` | True from the first day to the last day, both included. |
-| `2024-10-01/..` | True from that day on, with no end. |
-| `2022-02-01/` | True from that day until a day that is not known. |
-| `/2024-09-30` | True until that day, from a day that is not known. |
-| `2026-11-03` | True on that day only. |
-| `! <reason>` | The fact was never true. It comes last, after a space or `, `, and the text after `!` says why. |
-| `<key>: <value>` | Any other detail, in the store's own words. |
+| Detail                  | Meaning                                                                                         |
+| ----------------------- | ----------------------------------------------------------------------------------------------- |
+| `2022-02-01/2024-09-30` | True from the first day to the last day, both included.                                         |
+| `2024-10-01/..`         | True from that day on, with no end.                                                             |
+| `2022-02-01/`           | True from that day until a day that is not known.                                               |
+| `/2024-09-30`           | True until that day, from a day that is not known.                                              |
+| `2026-11-03`            | True on that day only.                                                                          |
+| `! <reason>`            | The fact was never true. It comes last, after a space or `, `, and the text after `!` says why. |
+| `<key>: <value>`        | Any other detail, in the store's own words.                                                     |
 
 Dates and ranges follow ISO 8601: `YYYY-MM-DD`, and two dates joined by `/`. `..` marks a range with no end, and an empty side marks a day that is not known. When the day or month is not known, use `YYYY-MM` or `YYYY`. A fact with no dates that is not struck out is true now, and the store does not say since when.
 
@@ -182,28 +182,28 @@ No search and no commands are needed. Search makes some steps faster.
 
 **Reading**
 
-| To | Do this |
-|----|---------|
-| Find a thing by name | Read the index and look for the name or another name. The link gives the key. If you know the type, you can make the key from the name (see [Languages and scripts](#languages-and-scripts)) and open the file directly. If it does not exist, use the index. |
-| Learn about a thing | Read its file. |
-| See what a thing links to | Read its `->` lines. |
-| See what links to a thing | Read its `<-` lines. |
-| Follow a path of several steps | Read one file per step. |
-| Find out what was true on a date | Read the lines whose dates include that date, struck out or not. Skip lines marked `!`. |
-| Find every thing with a given property value | Read the type's index, then every file of that type. This is the one question that gets slower as the store grows. |
+| To                                           | Do this                                                                                                                                                                                                                                                       |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Find a thing by name                         | Read the index and look for the name or another name. The link gives the key. If you know the type, you can make the key from the name (see [Languages and scripts](#languages-and-scripts)) and open the file directly. If it does not exist, use the index. |
+| Learn about a thing                          | Read its file.                                                                                                                                                                                                                                                |
+| See what a thing links to                    | Read its `->` lines.                                                                                                                                                                                                                                          |
+| See what links to a thing                    | Read its `<-` lines.                                                                                                                                                                                                                                          |
+| Follow a path of several steps               | Read one file per step.                                                                                                                                                                                                                                       |
+| Find out what was true on a date             | Read the lines whose dates include that date, struck out or not. Skip lines marked `!`.                                                                                                                                                                       |
+| Find every thing with a given property value | Read the type's index, then every file of that type. This is the one question that gets slower as the store grows.                                                                                                                                            |
 
 **Changing**
 
-| To | Do this |
-|----|---------|
-| Add a thing | Choose its key, create its file with a name line and a summary, and add its index line. |
-| Add a relationship | Add the `->` line to the file it starts from, and the `<-` line to the other file. |
-| Record that a fact ended | Strike it out and add the end date, in both files if it is a relationship. Then add the new fact, if there is one. |
-| Correct a fact that was never true | Strike it out and add `! <reason>`, in both files if it is a relationship. Then add the right fact. |
-| Change a property | Strike out the old line with its end date and add the new line. |
-| Rename a thing | Change its `# ` line and add the old name as another name. The key does not change. |
+| To                                 | Do this                                                                                                                                                                                                                                                                |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Add a thing                        | Choose its key, create its file with a name line and a summary, and add its index line.                                                                                                                                                                                |
+| Add a relationship                 | Add the `->` line to the file it starts from, and the `<-` line to the other file.                                                                                                                                                                                     |
+| Record that a fact ended           | Strike it out and add the end date, in both files if it is a relationship. Then add the new fact, if there is one.                                                                                                                                                     |
+| Correct a fact that was never true | Strike it out and add `! <reason>`, in both files if it is a relationship. Then add the right fact.                                                                                                                                                                    |
+| Change a property                  | Strike out the old line with its end date and add the new line.                                                                                                                                                                                                        |
+| Rename a thing                     | Change its `# ` line and add the old name as another name. The key does not change.                                                                                                                                                                                    |
 | Merge two things that are the same | Choose the one to keep. Move every fact to it, and change the other end of each relationship to link to it. Add the other thing's names as other names. Reduce the other file to its name line and `- same_as = [[<key of the one kept>]]`, and remove its index line. |
-| Remove a thing | Do not. Only a thing created by mistake, which nothing links to, may be deleted along with its index line. |
+| Remove a thing                     | Do not. Only a thing created by mistake, which nothing links to, may be deleted along with its index line.                                                                                                                                                             |
 
 Make both ends of a relationship change before doing anything else. If a change is interrupted, the two lines will differ, and the rules below will show where.
 
@@ -257,12 +257,12 @@ Names, other names, summaries, property names and values, relationship names, fo
 - Remove `.` and the characters that some systems do not allow in file names: `/ \ : * ? " < > |`.
 - Keep every other letter as it is, including accents and letters of other scripts.
 
-| Name | Key |
-|------|-----|
-| Sam Patel | `people/sam-patel` |
+| Name          | Key                    |
+| ------------- | ---------------------- |
+| Sam Patel     | `people/sam-patel`     |
 | Tomás Herrera | `people/tomás-herrera` |
-| Ελένη Παππά | `people/ελένη-παππά` |
-| 田中太郎 | `人物/田中太郎` |
+| Ελένη Παππά   | `people/ελένη-παππά`   |
+| 田中太郎      | `人物/田中太郎`        |
 
 If the key is already taken, add a word that tells the two things apart: `people/sam-patel-london`.
 

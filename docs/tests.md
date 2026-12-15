@@ -21,12 +21,12 @@ How we test graphmd against the goals in [goals.md](goals.md). Results are in [r
 
 All four are generated from the same world by [tests/build.py](../tests/build.py), so they hold the same facts.
 
-| Name | What it is | Entry file |
-|------|------------|------------|
-| graphmd | One file per thing; each relationship written in both files (`->` and `<-`) | `README.md` |
-| graphmd, write once | The same, but each relationship is written only in the file it starts from | `README.md` |
-| JSON lines | One file in the format of the MCP memory server: entities with observations, and current relations. Past facts are kept as observation text, since that format has no dates on relations. | `memory.jsonl` |
-| Prose notes | One markdown note per thing, named after it, with relationships written as sentences and untyped `[[links]]`, plus an `index.md`. This is a typical "folder of markdown" memory. | `index.md` |
+| Name                | What it is                                                                                                                                                                                | Entry file     |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| graphmd             | One file per thing; each relationship written in both files (`->` and `<-`)                                                                                                               | `README.md`    |
+| graphmd, write once | The same, but each relationship is written only in the file it starts from                                                                                                                | `README.md`    |
+| JSON lines          | One file in the format of the MCP memory server: entities with observations, and current relations. Past facts are kept as observation text, since that format has no dates on relations. | `memory.jsonl` |
+| Prose notes         | One markdown note per thing, named after it, with relationships written as sentences and untyped `[[links]]`, plus an `index.md`. This is a typical "folder of markdown" memory.          | `index.md`     |
 
 ## Tests that need no agent
 
@@ -57,12 +57,12 @@ The exact prompt templates are in [tests/prompts/](../tests/prompts/), and [test
 
 ### Test types
 
-| Test | Measures | What the agent gets | How it is scored |
-|------|----------|---------------------|------------------|
-| Read | M1, M2, M3 | A store and 12 questions ([tests/questions.py](../tests/questions.py)) | Each answer against the answer key computed from the world. For questions with a list answer, the list must be exact. |
-| No context | M6 | The text of three graphmd files and nothing else, not even the README | Every fact restated, with the right direction and the right "still true or not" |
-| Write | M4 | A store and four updates: a team move, a new incident, a correction and a replaced dependency | [tests/write_check.py](../tests/write_check.py): 18 expected changes, checker errors, and unrelated facts changed by mistake |
-| Seed | M5 | A store holding only a seed README for a new domain, plus Marco's notes | Checker errors, and the 41 facts in [tests/seed/marco-expected.md](../tests/seed/marco-expected.md) |
+| Test       | Measures   | What the agent gets                                                                           | How it is scored                                                                                                             |
+| ---------- | ---------- | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Read       | M1, M2, M3 | A store and 12 questions ([tests/questions.py](../tests/questions.py))                        | Each answer against the answer key computed from the world. For questions with a list answer, the list must be exact.        |
+| No context | M6         | The text of three graphmd files and nothing else, not even the README                         | Every fact restated, with the right direction and the right "still true or not"                                              |
+| Write      | M4         | A store and four updates: a team move, a new incident, a correction and a replaced dependency | [tests/write_check.py](../tests/write_check.py): 18 expected changes, checker errors, and unrelated facts changed by mistake |
+| Seed       | M5         | A store holding only a seed README for a new domain, plus Marco's notes                       | Checker errors, and the 41 facts in [tests/seed/marco-expected.md](../tests/seed/marco-expected.md)                          |
 
 ### Question set
 
