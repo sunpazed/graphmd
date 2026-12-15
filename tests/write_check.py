@@ -68,8 +68,8 @@ def main(root):
         ok = [f for f in found if state_of(f) == state]
         note = ""
         if ok and dates:
-            key = "until" if state == "ended" else "from"
-            got = {str(f.details.get(key)) for f in ok}
+            date_key = "until" if state == "ended" else "from"
+            got = {str(f.details.get(date_key)) for f in ok}
             if not got & dates:
                 note = " (date %s, expected one of %s)" % (", ".join(sorted(got)), ", ".join(sorted(dates)))
         mirror = ""
@@ -91,10 +91,10 @@ def main(root):
         node = store.nodes.get(nid)
         print("  %s %s%s" % ("ok  " if node else "FAIL", nid, "" if nid in store.index else " (not in index)"))
         score += bool(node) and nid in store.index
-    for nid, key, value in NEW_PROPS:
+    for nid, prop, value in NEW_PROPS:
         node = store.nodes.get(nid)
-        has = bool(node) and value in node.props(key)
-        print("  %s %s %s: %s" % ("ok  " if has else "FAIL", nid, key, value))
+        has = bool(node) and value in node.props(prop)
+        print("  %s %s %s: %s" % ("ok  " if has else "FAIL", nid, prop, value))
         score += has
 
     # Anything else that changed: facts in the world that disappeared or changed state.
