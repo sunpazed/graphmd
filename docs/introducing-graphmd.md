@@ -50,6 +50,54 @@ These files say that Sam Patel, also called Sammy, has been on the Platform team
 
 graphmd is free software, available under the terms of a BSD-style open source license. See [LICENSE](../LICENSE) for details.
 
+### Why use it
+
+- **People and agents read the same files.** A store is plain text that anyone can open, read and correct in a text editor, on GitHub or in Obsidian. Models given single files with no instructions at all restated every fact, including its direction and whether it was still true.
+- **It needs no software.** An agent with only three file tools (read, edit and create) can follow links, answer questions and record changes. In the tests on generated data, agents with only those tools answered every question and made every expected change.
+- **Following a link backwards takes one read.** Each relationship is written in both files, so a team's file answers "who is on this team?". When each relationship was written only once, an agent with no search needed 58 reads instead of 27 for the same questions.
+- **In the tests, the cost of a question did not grow with the store.** At 901 things, agents read about 5,000 tokens of stored data to answer a set of questions. That is less than at 89 things. The same facts in one JSON lines file took about 107,000 tokens, because the agent had to read the whole file.
+- **It keeps history.** A fact that ends is struck out and keeps its dates. A mistake is marked as never true rather than deleted. A store can say what was true on a given date, and git shows which fact changed and when.
+- **It works in any language.** The syntax is punctuation only. Names, types and relationship names can be in any script.
+- **Mistakes are easy to find.** Each rule is about one line, or a pair of lines, so a short program can check a store. The included checker reports broken links and relationships with a missing second line.
+
+### What it costs
+
+- **Space.** Writing each relationship twice makes a store 1.26 times the size of the same facts in JSON lines.
+- **Two edits per change.** Every new or ended relationship changes two files. If a writer forgets one, the store disagrees with itself until the checker finds it.
+- **Building from raw notes is slow.** One agent took 38 minutes and 366 file writes to turn two days of meeting summaries into a store. The store had 1.77 times the words of the summaries, partly because the builder copied prose into notes.
+- **Small sources do not need it.** When everything fits in one reading, an agent can read the source directly. Agents that read every one of the two days of meeting summaries answered all 12 test questions. Agents using the store got 10 or 11 right and the rest partly right, while reading half as much.
+- **No query language.** The agent plans each query and reads one file per step. A question such as "every service with a given property" needs a read of every file of that type.
+- **One writer at a time.** Two agents changing the same file at once can lose a change, and there are no transactions.
+- **Judgement still matters.** The spec does not say what should be a thing and what should be a line, so two writers can shape the same notes differently. Facts left in free text do not benefit from the links. In the meetings test, both agents using the store missed a pair of deadlines that sat in a file's notes.
+- **No search by meaning.** An agent needs a thing's name, or another name listed in the index.
+
+### When to use it
+
+graphmd suits memory that:
+
+- people will read and correct, as well as agents
+- will grow past what an agent can read in one go
+- records who relates to what, and since when
+- should live in plain files under version control, with no server
+
+It suits less well:
+
+- a small set of notes an agent can read whole
+- data that many agents write at the same time
+- questions that need counts and filters across thousands of things
+
+Compared with other common ways to store an agent's memory:
+
+|                                                      | graphmd                                 | Graph database                    | One JSON lines file                      | Folder of prose notes           |
+| ---------------------------------------------------- | --------------------------------------- | --------------------------------- | ---------------------------------------- | ------------------------------- |
+| People can read and edit it                          | Yes, in any text editor                 | No, it needs its own software     | With difficulty: one long line per entry | Yes                             |
+| Needs software to use                                | No                                      | Yes, a server or library          | No                                       | No                              |
+| Find what links to a thing, with file reads only     | One read                                | Not possible without its software | Read the whole file                      | Read every note                 |
+| Records when each fact was true                      | Yes                                     | Only if the design adds it        | Not on relationships                     | Only in prose                   |
+| Stored data read per set of questions, at 901 things | About 5,000 tokens                      | Not tested                        | About 107,000 tokens                     | About 80,000 tokens (estimated) |
+| Size, against JSON lines                             | 1.26 times                              | Not tested                        | 1                                        | 0.72 times                      |
+| Complex queries                                      | Planned by the agent, one read per step | One query                         | Read everything                          | Read everything                 |
+
 ## Philosophy
 
 graphmd is meant to be as easy to read, and as easy for an agent to follow, as possible. Readability comes first. When it conflicts with another goal, readability wins.
@@ -97,17 +145,11 @@ The checker, `tools/graphmd.py`, needs Python 3.9 or later and nothing else. It 
 
 ## What we found
 
-graphmd was tested in three rounds with Claude agents that had no prior context and, in most tests, only the four basic actions. The full results are in [results.md](results.md).
+graphmd was tested in three rounds with Claude agents that had no prior context. In most tests the agents had only the basic file tools. The full results are in [results.md](results.md). Beyond the numbers above:
 
-- **Accuracy:** agents answered every test question from a 901-thing store, including six questions held back until the last round.
-- **Reading:** per set of questions, agents read 5,000 to 7,000 tokens of stored data. Reading a JSON lines file of the same facts took 10,394 tokens at 89 things and about 107,000 at 901.
-- **Growth:** at 901 things an agent read less than at 89, once the store's rules told it to open a thing's file from its name and use the index only as a fallback.
-- **Writing:** agents made every expected change, in both files, in every write test.
-- **Reading with no instructions:** agents restated every fact in a file correctly, including its direction and whether it was still true.
-- **Building from the spec alone:** an agent can build a store from `SPEC.md` and some notes. The stores matched those built from a prepared starting file.
-- **Size:** a store is 1.26 times the size of the same facts in JSON lines.
-
-The first test on real data built a store of 353 things from two days of a team's meeting summaries, using only `SPEC.md`. The checker found no errors. At that size, agents answering from the store read half as much as agents reading every summary, but got two answers partly right where the others got none wrong. The summaries still fitted in one reading. Testing with more days of meetings is next.
+- **Accuracy:** agents answered every test question from a 901-thing store. That includes six questions held back until the last round, to check that changes made between rounds had not only fitted the earlier questions.
+- **Writing:** agents made every expected change, in both files, in every write test. That includes adding a person to a store whose index was split into parts.
+- **Building from the spec alone:** an agent given only `SPEC.md` and some notes can build a store. Those stores were as good as ones built from a prepared starting file.
 
 ## Status
 
