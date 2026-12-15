@@ -43,7 +43,7 @@ def sorted_edges(edges):
 
 VERSION = "0.4"        # 0.1 = round 1; 0.2 properties per type; 0.3 seed rules, smaller split index; 0.4 = SPEC.md
 SPLIT_INDEX = False    # True: one index file per type, split into numbered parts when long
-SPLIT_AT = 100         # index lines per file before a type's index is split into parts
+SPLIT_AT = 200         # index lines per file before a type's index is split into parts (SPEC.md: about 200)
 KEY_STYLE = "A"        # A: letters as written; B: accents removed from Latin letters; C: all Latin letters
 SEED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "seed", "README.md")
 INTRO = ("# Larkspur memory\n\nWhat our assistant knows about Larkspur Freight's engineering work: people, teams, "

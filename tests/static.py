@@ -10,6 +10,7 @@ the script falls back to characters / 4.
 
 import json
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -78,6 +79,19 @@ def read_cost(paths):
     def all_files(fmt):
         return [k[1] for k in sizes if k[0] == fmt and k[1] != ENTRY[fmt]]
 
+    def index_files(fmt, nid):
+        """For a store whose index is split: the type's index, and the part that lists this thing."""
+        folder = nid.split("/")[0]
+        if (fmt, folder + "/index.md") not in sizes:
+            return set()
+        files = {folder + "/index.md"}
+        with open(os.path.join(paths[fmt], folder, "index.md"), encoding="utf-8") as fh:
+            parts = re.findall(r"^- `(%s/index-\d+\.md)` (\S+)" % re.escape(folder), fh.read(), re.M)
+        before = [f for f, first in parts if first <= key(nid).split("/", 1)[1]]
+        if parts:
+            files.add(before[-1] if before else parts[0][0])
+        return files
+
     rows = []
     for q, _, w in answer_key():
         row = {"id": q["id"]}
@@ -86,6 +100,10 @@ def read_cost(paths):
                 row[fmt] = sizes[(fmt, ENTRY[fmt])]
                 continue
             files = {node_file(fmt, n) for n in w.opened}
+            if fmt in ("gm", "gm1"):  # index entries for the things the question names; links reach the rest
+                named = [n for n in w.opened if N[n]["title"].lower() in q["text"].lower()
+                         or any(a.lower() in q["text"].lower() for a in N[n]["aka"])] or w.opened[:1]
+                files.update(f for n in named for f in index_files(fmt, n))
             for rel in w.reverse if fmt != "gm" else []:
                 if fmt == "gm1":
                     files.update(f for f in all_files(fmt) if f.split("/")[0] in source_folders(rel))

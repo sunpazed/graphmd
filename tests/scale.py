@@ -92,5 +92,15 @@ if __name__ == "__main__":
     import build
     build.SPLIT_INDEX = True
     build.SHUFFLE_JSONL = True
-    for fmt, path in build.build(out, sys.argv[3:] or build.FORMATS).items():
+    formats = [a for a in sys.argv[3:] if not a.startswith("--")] or build.FORMATS
+    paths = build.build(out, formats)
+    for fmt, path in paths.items():
         print("%-6s %s" % (fmt, path))
+    if "--cost" in sys.argv:  # the read-cost model of tests/static.py, at this size
+        from static import read_cost
+        rows, _ = read_cost(paths)
+        print("\nRead cost with basic tools: tokens of stored data read, index files included")
+        print("  q    " + "".join("%9s" % f for f in paths))
+        for row in rows:
+            print("  %-4s " % row["id"] + "".join("%9d" % row[f] for f in paths))
+        print("  med  " + "".join("%9d" % sorted(r[f] for r in rows)[len(rows) // 2] for f in paths))

@@ -4,6 +4,7 @@
   python3 tests/make_prompt.py read <format> <store-root> basic|full [question ids]
   python3 tests/make_prompt.py write <format> <store-root>
   python3 tests/make_prompt.py seed <store-root> <source-file>
+  python3 tests/make_prompt.py seed-spec <store-root> <spec-file> <source-file>
 
 The store root must be a copy outside this repository, so that the test agent
 cannot find the design documents.
@@ -48,12 +49,24 @@ def seed_prompt(root, source):
     return template.format(root=root, tool_rules=tool_rules, notes=notes)
 
 
+def seed_spec_prompt(root, spec, source):
+    with open(os.path.join(HERE, "prompts", "seed-spec.md")) as fh:
+        template = fh.read()
+    with open(os.path.join(HERE, "prompts", "tools-edit-basic.md")) as fh:
+        tool_rules = fh.read().rstrip("\n")
+    with open(source) as fh:
+        notes = fh.read().rstrip("\n")
+    return template.format(root=root, spec=spec, tool_rules=tool_rules, notes=notes)
+
+
 if __name__ == "__main__":
     if len(sys.argv) >= 5 and sys.argv[1] == "read":
         _, _, fmt, root, tools, *ids = sys.argv
         print(read_prompt(fmt, root, tools, ids or SET_A))
     elif len(sys.argv) == 4 and sys.argv[1] == "write":
         print(write_prompt(sys.argv[2], sys.argv[3]))
+    elif len(sys.argv) == 5 and sys.argv[1] == "seed-spec":
+        print(seed_spec_prompt(sys.argv[2], sys.argv[3], sys.argv[4]))
     elif len(sys.argv) == 4 and sys.argv[1] == "seed":
         print(seed_prompt(sys.argv[2], sys.argv[3]))
     else:
