@@ -111,6 +111,7 @@ A fact can end with details in brackets, separated by `, `:
 - ~~member_of -> [[teams/payments]]~~ (2022-02-01/2024-09-30)
 - works_on -> [[projects/eta-v2]] (2025-03/2025-11, role: reviewer)
 - met -> [[people/ruth-abara]] (2026-11-03)
+- knows -> [[people/alice-chen]] (2015/.., met at university)
 - ~~managed_by -> [[people/yuki-sato]]~~ (2023-01-01/.. ! entered for the wrong customer)
 ```
 
@@ -123,10 +124,11 @@ A fact can end with details in brackets, separated by `, `:
 | `2026-11-03`            | True on that day only.                                                                          |
 | `! <reason>`            | The fact was never true. It comes last, after a space or `, `, and the text after `!` says why. |
 | `<key>: <value>`        | Any other detail, in the store's own words.                                                     |
+| Other words             | A note about the fact, such as `met at university`. Only after a relationship's link.           |
 
 Dates and ranges follow ISO 8601: `YYYY-MM-DD`, and two dates joined by `/`. `..` marks a range with no end, and an empty side marks a day that is not known. When the day or month is not known, use `YYYY-MM` or `YYYY`. A fact with no dates that is not struck out is true now, and the store does not say since when.
 
-The brackets hold details only if everything inside them is one of the forms above. Otherwise they are part of the line's text, as in `- title: Engineer (Payments)`.
+After a relationship's link, everything in brackets is details. Several bracket groups count as one, and the strike-out may cover the brackets. On any other line, brackets hold details only if everything inside them is a date, a range, `!` or `<key>: <value>`. Otherwise they are part of the line's text, as in `- title: Engineer (Payments)`.
 
 ## History
 
@@ -136,7 +138,7 @@ A fact is never deleted. When it stops being true, it is struck out and its end 
 - ~~member_of -> [[teams/payments]]~~ (2022-02-01/2024-09-30)
 ```
 
-- A fact that is not struck out is true now, or will be true from its start date.
+- A fact that is not struck out is true now, or will be true from its start date. If its range ends with `/`, it ends on a day the store does not know yet: `(2026-12-24/)`.
 - A struck-out fact is no longer true. If the day it ended is not known, its range ends with `/`: `(2022-02-01/)`.
 - A struck-out fact marked `!` was never true. It keeps the dates it was recorded with, even an open end.
 - Correcting the spelling of a fact is not a change in what is true. Fix it in place.
@@ -156,6 +158,8 @@ teams/payments.md     - ~~member_of <- [[people/sam-patel]]~~ (2022-02-01/2024-0
 ```
 
 So the answer to "who is a member of Payments?" is in the Payments file. Nobody needs to search the store for it.
+
+A relationship that reads the same both ways, such as `sibling_of`, is written the same way: `->` in one file and `<-` in the other. Its line in the README can say that it reads the same from either side.
 
 ## The README
 
@@ -214,12 +218,12 @@ Make both ends of a relationship change before doing anything else. If a change 
 A store must follow these rules. Each one can be checked by reading the files.
 
 1. Every thing's file starts with a `# ` line.
-2. Every link points to a file that exists.
+2. Every link points to a file that exists. A link inside backticks is an example, not a link.
 3. Every relationship line has its matching line in the other file: same name, same details, same strike-out, opposite arrow.
 4. The README declares every type folder and relationship name the store uses, and each relationship joins the types its declaration gives.
 5. Every thing has exactly one index line, except a thing merged into another. Every index line links to a file that exists.
 6. Dates are valid, and no start date is after its end date.
-7. Every fact marked `!`, and every fact with an unknown end (`2022-02-01/`), is struck out. A struck-out fact has an open end (`/..`) only if it is marked `!`.
+7. Every fact marked `!` is struck out. A struck-out fact has an open end (`/..`) only if it is marked `!`.
 8. No two keys differ only in case or in Unicode form (see below).
 
 A store should also follow these:
@@ -289,13 +293,14 @@ Create a folder and copy the block below into `README.md`. Replace the parts in 
 
 - Each thing has one file. The folder is its type. The path without `.md` is its key: `people/ada-park.md` has the key `people/ada-park`.
 - `[[people/ada-park]]` is a link to that file.
+- To find a thing, make its key from its name and type (rule 5 below) and open the file. Use the index only when that file does not exist, or when you only have another name for the thing.
 - Each line that starts with `- `, above a file's first `## ` heading, is one fact:
   - `- role: designer` is a property.
   - `- aka = Ada` is another name for the thing.
   - `- member_of -> [[teams/design]]` is a relationship from this thing to another thing.
   - `- member_of <- [[people/ada-park]]` is a relationship from another thing to this thing. In `teams/design.md` it means "Ada Park is a member of the design team".
 - Every relationship is written in both files, with `->` in one and `<-` in the other.
-- Brackets at the end of a fact give details. `(2023-06-01/2024-09-30)` means true from the first day to the last, both included. `(2023-06-01/..)` means true from that day on. An empty side, as in `(2023-06-01/)`, means the day is not known.
+- Brackets at the end of a fact give details: when it was true, and anything else about it, like `(2023-06-01/.., role: lead)`. `(2023-06-01/2024-09-30)` means true from the first day to the last, both included. `(2023-06-01/..)` means true from that day on. An empty side, as in `(2023-06-01/)`, means the day is not known.
 - A fact that is not struck out is true now. A struck-out fact, `~~like this~~`, is no longer true. If its brackets hold `!`, it was never true, and the text after `!` says why.
 - Text below a file's first `## ` heading is free text.
 
@@ -306,7 +311,7 @@ Create a folder and copy the block below into `README.md`. Replace the parts in 
 3. When a fact stops being true, strike it out and add its last day, like `(2023-06-01/2024-09-30)`, in both files. Then add the new fact.
 4. If a fact was never true, strike it out and add `! <reason>` at the end of its brackets, in both files: `(2024-01-01/.. ! recorded by mistake)`.
 5. To add a thing, create its file with a `# Name` line and a one-line summary, and add a line for it to the index. Its file name is its name in lower case with `-` for spaces: Ada Park is `people/ada-park.md`.
-6. Before using a new type or relationship name, add it below. Dates are YYYY-MM-DD.
+6. Before using a new type or relationship name, add it below. Dates are YYYY-MM-DD. When the day or month is not known, write YYYY-MM or YYYY.
 
 ## Types
 

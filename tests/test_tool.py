@@ -80,9 +80,8 @@ def main():
         for bad, message in [("- member_of -> [[teams/payments]] (2022-01-1x/..)", "not a date"),
                              ("- member_of -> [[teams/payments]] (2024-01-10/2022-01-10)", "starts after it ends"),
                              ("- ~~member_of -> [[teams/payments]]~~ (2022-01-10/..)", "cannot have an open end"),
-                             ("- member_of -> [[teams/payments]] (2022-01-10/)", "unknown end"),
                              ("- member_of -> [[teams/payments]] (! typo)", "marked ! must be struck out"),
-                             ("- member_of -> [[teams/payments]] (since January)", "cannot be read as one"),
+                             ("- member_of -> [[teams/payments]] since January", "cannot be read as one"),
                              ("- member_of -> [[teams/payments]] (2022-01-10/2024-01-31)", "end date has passed")]:
             edit(path, lambda t: t.replace(line, bad))
             probs = graphmd.Store(root, today="2026-12-15").check()
@@ -206,7 +205,26 @@ def main():
         assert not any("open end" in p[3] for p in store.check()), store.problems
         print("ok  a fact marked ! keeps its dates, with or without a comma before the !")
 
-        # 11. The seed is the template in SPEC.md, word for word.
+        # 11. Brackets after a relationship's link, as the agents in the seeding test wrote them.
+        for line, ended, want in [
+                ("- works_at -> [[orgs/forno-azul]] (role: baker) (2025-04-01/..)", False, "2025-04-01/.., role: baker"),
+                ("- friend_of -> [[people/duarte-nunes]] (best friend from university)", False, "best friend from university"),
+                ("- works_at -> [[orgs/tidewater]] (role: data analyst, remote)", False, "role: data analyst, remote"),
+                ("- ~~lives_in -> [[places/lisbon]] (/)~~", True, "/"),
+                ("- attends -> [[events/christmas]] (2026-12-24/)", False, "2026-12-24/")]:
+            f = graphmd.Fact(node, 1, line)
+            assert f.kind == "edge" and f.ended == ended and graphmd.render_details(f.details) == want, \
+                (line, f.kind, graphmd.render_details(f.details))
+        f = graphmd.Fact(node, 1, "- title: Engineer (Payments)")
+        assert f.kind == "prop" and f.value == "Engineer (Payments)" and not f.details, f.value
+        store = graphmd.Store(root6)
+        store.problems = []
+        store.nodes["people/ada-park"].facts = [graphmd.Fact(store.nodes["people/ada-park"], 9,
+                                                "- member_of -> [[teams/design]] (2023-06-01/)")]
+        assert not any("unknown end" in p[3] for p in store.check()), store.problems
+        print("ok  brackets after a link: words, several groups, strike-out round the brackets, an unknown end")
+
+        # 12. The seed is the template in SPEC.md, word for word.
         with open(os.path.join(HERE, "..", "SPEC.md"), encoding="utf-8") as fh:
             spec = fh.read()
         template = spec[spec.index("```markdown\n# <Name of this store>") + len("```markdown\n"):]

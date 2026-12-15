@@ -30,11 +30,12 @@ LINK = r"\[\[(?P<target>[^\]|#]+)(?:\|[^\]]*)?\]\]"
 ANY_LINK_RE = re.compile(LINK)
 
 # Facts, matched after the strike-out marks and the details in brackets are removed.
-EDGE_RE = re.compile(r"^(?P<rel>[^\s\[\]~]+)\s+(?P<arrow>->|<-)\s+" + LINK + r"$")
 NAME_RE = re.compile(r"^(?:(?P<word>[^\s=\[\]]+)\s+)?=\s+(?P<value>\S.*)$")     # - aka = Sammy, - = Sammy
 CONT_RE = re.compile(r"^" + LINK + r"$")                                         # - [[teams/platform.member_of]]
 PROP_RE = re.compile(r"^(?P<key>[^\s:=\[\]]+):\s+(?P<value>.+)$")
 TAIL_RE = re.compile(r"^(?P<body>.*?)\s*\((?P<details>[^()]*)\)\s*$")
+EDGE_TAIL_RE = re.compile(r"^(?P<rel>[^\s\[\]~]+)\s+(?P<arrow>->|<-)\s+" + LINK + r"(?P<tail>.*)$")
+BRACKETS_RE = re.compile(r"^(?:\s*\([^()]*\))*\s*$")                                 # (role: baker) (2025-04/..)
 LOOKS_LIKE_EDGE_RE = re.compile(r"\s(?:->|<-)\s+" + LINK)
 
 # Details in brackets.
@@ -43,7 +44,7 @@ DATEISH = r"[0-9][0-9A-Za-z?\-]*"
 RANGE_RE = re.compile(r"^(?P<start>%s)?/(?P<end>%s|\.\.)?$" % (DATEISH, DATEISH))
 ONE_DATE_RE = re.compile(r"^\d{4}[0-9A-Za-z?\-]*$")
 DETAIL_KV_RE = re.compile(r"^(?P<key>[^\s:,]+):\s*(?P<value>.+)$")
-DATE_KEYS = ("range", "from", "until", "on", "open", "end_unknown", "!")
+DATE_KEYS = ("range", "from", "until", "on", "open", "end_unknown", "text", "!")
 
 # README and index lines, recognised by shape.
 INDEX_RE = re.compile(r"^- " + LINK + r"\s*(?P<rest>.*)$")
@@ -80,18 +81,24 @@ class Fact:
         self.bad_dates = []
         body = text[2:].strip()
         self.ended = body.startswith("~~")
+        if self.ended:
+            body = body.replace("~~", "").strip()  # the strike-out may also cover the brackets
+        # After a relationship's link, everything in brackets is details, in one group or several.
+        m = EDGE_TAIL_RE.match(body)
+        if m and BRACKETS_RE.match(m.group("tail")):
+            self.kind = "edge"
+            self.rel, self.arrow, self.target = m.group("rel"), m.group("arrow"), nfc(m.group("target").strip())
+            groups = re.findall(r"\(([^()]*)\)", m.group("tail"))
+            if groups:
+                self.details, self.bad_dates = parse_details(", ".join(groups), lenient=True)
+            return
+        # On other lines, brackets hold details only if everything in them is a detail: `(Payments)` is text.
         m = TAIL_RE.match(body)
         if m and m.group("body"):
             details = parse_details(m.group("details"))
             if details is not None:
                 body = m.group("body")
                 self.details, self.bad_dates = details
-        body = body.replace("~~", "").strip()
-        m = EDGE_RE.match(body)
-        if m:
-            self.kind = "edge"
-            self.rel, self.arrow, self.target = m.group("rel"), m.group("arrow"), nfc(m.group("target").strip())
-            return
         m = NAME_RE.match(body)
         if m:
             self.key, self.value = m.group("word"), m.group("value").strip()
@@ -125,10 +132,11 @@ class Fact:
         return (self.rel, self.ended, render_details(self.details))
 
 
-def parse_details(text):
+def parse_details(text, lenient=False):
     """'2022-02-01/2024-09-30, role: reviewer, ! typo' -> (details, bad dates).
 
-    Returns None when the brackets are not details, for example '(Payments)'.
+    Returns None when the brackets are not details, for example '(Payments)'. With lenient
+    (after a relationship's link), other words are kept as a note on the fact instead.
     The keys `from` and `until` hold the first and last days of the range."""
     out, bad = {}, []
     m = re.search(r"(?:^|[,\s])\s*!\s*(?P<reason>.*)$", text)   # `!` and its reason come last
@@ -158,7 +166,12 @@ def parse_details(text):
         if kv:
             out[kv.group("key")] = kv.group("value").strip()
             continue
-        return None
+        if not lenient:
+            return None
+        if part == "/" and "range" not in out:  # an empty range: no dates are known
+            out["range"] = part
+            continue
+        out.setdefault("text", []).append(part)
     return out, bad
 
 
@@ -166,6 +179,7 @@ def render_details(details):
     """The canonical text inside the brackets, without the brackets."""
     parts = [details["range"]] if "range" in details else []
     parts += ["%s: %s" % (k, v) for k, v in details.items() if k not in DATE_KEYS]
+    parts += details.get("text", [])
     if "!" in details:
         parts.append(("! " + details["!"]).strip())
     return ", ".join(parts)
@@ -445,8 +459,6 @@ class Store:
             self.problem("error", where, f.line_no, "starts after it ends")
         if f.wrong and not f.ended:
             self.problem("error", where, f.line_no, "a fact marked ! must be struck out")
-        if d.get("end_unknown") and not f.ended:
-            self.problem("error", where, f.line_no, "a fact with an unknown end (date/) must be struck out")
         if d.get("open") and f.ended and not f.wrong:
             self.problem("error", where, f.line_no, "a struck-out fact cannot have an open end (/..) unless it is marked !")
         if d.get("until") and not d.get("on") and not f.ended and last_day(d["until"]) < self.today:
