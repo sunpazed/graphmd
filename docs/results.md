@@ -475,3 +475,37 @@ Two days of summaries (29,519 tokens) still fit in one reading. The round 2 and 
    - planned facts and the template's "true now"
    - an event's own dates
    - template rule 5 and the characters removed from keys
+
+## Version 0.5: clearer wording, and guidance on what to record
+
+Made on 2026-12-16 from what agents misread or asked about in rounds 2 and 3, the meetings test, and an agent that read SPEC.md against an existing repository. No agent has used 0.5 yet.
+
+**Wording that was misread:**
+
+| What happened                                                                                     | Change                                                                                           |
+| ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| An agent reading the spec thought every fact needs a date                                         | The spec and the template say dates are optional                                                 |
+| The template said a fact that is not struck out "is true now", so planned events read as true now | The template adds "or from its start date if that is in the future"                              |
+| Models read `(date/)` and `(date/..)` the same way                                                | Each has an example: `/..` means no end is planned; `/` means it ends on a day that is not known |
+| Template rule 5 left out part of the key rule                                                     | The full rule is in the template                                                                 |
+| Index lines broke on names that contain ": "                                                      | Names should not contain ": "                                                                    |
+| "Note" meant two things                                                                           | Words in brackets after a link are now "remarks"                                                 |
+| Agents reordered lines to match other files                                                       | The order of facts carries no meaning                                                            |
+
+**A new section, "Choosing what to record",** gives seven rules of thumb:
+
+1. Make something a thing only if it is looked up by name or linked from more than one place. An action item is usually a line on its owner's file.
+2. Write facts as lines, and keep free text short.
+3. Give a thing its own dates as a property.
+4. Name things with no natural name by a short description.
+5. Name people as fully as the source does, with titles as other names.
+6. When two names may be the same thing, keep both and link them.
+7. Link a thing to the larger thing it is part of, and follow that link when asked about the larger thing.
+
+**Two rules changed:**
+
+- **Keys:** dots and the characters some systems forbid become `-`, instead of being dropped, so `acme.com` becomes `acme-com`. Other punctuation is left out, and letters and digits are kept. The checker and every test store gave the same results under the new rule.
+- **Files outside the store:** a link points only inside the store. A file outside it is referred to by a path, in a property.
+
+SPEC.md is now 354 lines.
+

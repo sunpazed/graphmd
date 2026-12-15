@@ -66,10 +66,16 @@ def fold_latin(text):
 
 
 def make_key(name, style="A"):
-    """The key rule in SPEC.md: lower case, spaces to '-', no '.' or characters some systems forbid."""
-    k = unicodedata.normalize("NFC", name).lower()
-    k = re.sub(r'[./\\:*?"<>|,()\']', "", k)
-    k = re.sub(r"\s+", "-", k.strip())
+    """The key rule in SPEC.md: lower case; spaces, dots and characters some systems forbid become '-',
+    with several in a row written as one; other punctuation is left out; letters (with their marks) and
+    digits are kept."""
+    out = []
+    for ch in unicodedata.normalize("NFC", name).lower():
+        if ch.isspace() or ch in './\\:*?"<>|':
+            out.append("-")
+        elif ch in "-_" or unicodedata.category(ch)[0] in "LNM":
+            out.append(ch)
+    k = re.sub(r"-{2,}", "-", "".join(out)).strip("-")
     return fold_latin(k) if style in ("B", "C") else k
 
 

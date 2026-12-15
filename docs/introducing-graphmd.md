@@ -4,7 +4,7 @@ Main · [Spec](../SPEC.md) · [Approach](approach.md) · [Results](results.md) �
 
 ## Get it
 
-[SPEC.md](../SPEC.md): version 0.4, draft, December 2026. One file of about 340 lines.
+[SPEC.md](../SPEC.md): version 0.5, draft, December 2026. One file of about 350 lines.
 
 ## Introduction
 

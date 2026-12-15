@@ -1,6 +1,6 @@
 # graphmd
 
-Version 0.4, draft. This file is the whole specification. It needs no other file, program or tool.
+Version 0.5, draft. This file is the whole specification. It needs no other file, program or tool.
 
 graphmd is a way to write a graph (things, and named relationships between them) as a folder of plain text files. It is meant as long-term memory for AI agents, and as notes that people can read and edit.
 
@@ -43,7 +43,7 @@ Sam Patel, also called Sammy, has been a member of the Platform team since 1 Oct
 3. **One thing, one file.** A file's path is the identity of the thing it describes, and a link is that path.
 4. **One fact, one line.** A line is the unit of reading and of editing.
 5. **Both ends.** Every relationship is written in both files it connects, so one file shows all of a thing's relationships.
-6. **Nothing is deleted.** A fact that stops being true is struck out and kept, with the dates it was true.
+6. **Nothing is deleted.** A fact that stops being true is struck out and kept, with the dates it was true if they are known.
 7. **The store explains itself.** Its `README.md` holds the rules, the types, the relationship names and the index.
 8. **Small reads.** Each file stays small enough to read at once, however large the store grows.
 9. **Symbols for structure, words for content.** The format itself uses only ASCII punctuation. Every word in a store belongs to the store, in any language and script.
@@ -85,6 +85,8 @@ Each folder holds one type of thing. Each thing's file is `<folder>/<name>.md`. 
 3. Facts follow, one per line. Blank lines between them are allowed.
 4. Everything below the first `## ` heading is free text, under any heading the writer chooses. It is not read as facts.
 
+The order of facts carries no meaning. Writers often list current facts before ended ones, but readers should not rely on it.
+
 ## Facts
 
 | Line                                  | Kind                                                                                  |
@@ -101,6 +103,7 @@ Each folder holds one type of thing. Each thing's file is `<folder>/<name>.md`. 
 - `->` always means the thing whose file this is comes first in the sentence. `<-` means the linked thing comes first.
 - In `- aka = Sammy` and `- same_as = [[people/sam-patel]]`, the ` = ` marks the line, and the word before it is optional. It can be in any language, or left out: `- = Sammy`. A word helps people and agents who have not read this specification.
 - If the value of a property would be another thing in the store, use a relationship instead, so that both ends show it.
+- A link points to a thing in the store. To refer to a file outside the store, give its path, relative to the store's folder, as a property: `- source: ../docs/slow-calls.md`.
 
 ## Details
 
@@ -115,18 +118,18 @@ A fact can end with details in brackets, separated by `, `:
 - ~~managed_by -> [[people/yuki-sato]]~~ (2023-01-01/.. ! entered for the wrong customer)
 ```
 
-| Detail                  | Meaning                                                                                                                                       |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `2022-02-01/2024-09-30` | True from the first day to the last day, both included.                                                                                       |
-| `2024-10-01/..`         | True from that day on, with no end.                                                                                                           |
-| `2022-02-01/`           | True from that day until a day that is not known.                                                                                             |
-| `/2024-09-30`           | True until that day, from a day that is not known.                                                                                            |
-| `2026-11-03`            | True on that day only.                                                                                                                        |
-| `! <reason>`            | The fact was never true. It comes last, after a space or `, `, or alone in the brackets. Everything after `!` is the reason, commas included. |
-| `<key>: <value>`        | Any other detail, in the store's own words.                                                                                                   |
-| Other words             | A note about the fact, such as `met at university`. Only after a relationship's link.                                                         |
+| Detail                  | Meaning                                                                                                                                                                                                                                            |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `2022-02-01/2024-09-30` | True from the first day to the last day, both included.                                                                                                                                                                                            |
+| `2024-10-01/..`         | True from that day on. It has not ended, and no end is planned.                                                                                                                                                                                    |
+| `2022-02-01/`           | True from that day until a day that is not known. On a struck-out fact, it ended on that day. On a fact that is not struck out, it will end on that day: a guest who arrives on the 24th and has not said when they will leave is `(2026-12-24/)`. |
+| `/2024-09-30`           | True until that day, from a day that is not known.                                                                                                                                                                                                 |
+| `2026-11-03`            | True on that day only.                                                                                                                                                                                                                             |
+| `! <reason>`            | The fact was never true. It comes last, after a space or `, `, or alone in the brackets. Everything after `!` is the reason, commas included.                                                                                                      |
+| `<key>: <value>`        | Any other detail, in the store's own words.                                                                                                                                                                                                        |
+| Other words             | A remark about the fact, such as `met at university`. Only after a relationship's link.                                                                                                                                                            |
 
-Dates and ranges follow ISO 8601: `YYYY-MM-DD`, and two dates joined by `/`. `..` marks a range with no end, and an empty side marks a day that is not known. When the day or month is not known, use `YYYY-MM` or `YYYY`. A fact with no dates that is not struck out is true now, and the store does not say since when.
+Dates are optional. Add them when you want to say when a fact was true. Dates and ranges follow ISO 8601: `YYYY-MM-DD`, and two dates joined by `/`. `..` marks a range with no end, and an empty side marks a day that is not known. When the day or month is not known, use `YYYY-MM` or `YYYY`. A fact with no dates that is not struck out is true now, and the store does not say since when.
 
 **Where a fact came from.** A store may record when, and from whom, it learned a fact. Doing so is optional. Use a detail with a key in the store's own language, declare the key in the README, and use it the same way on every fact that has it: `- lives_in -> [[places/porto]] (2025-03/.., told: Marco 2026-11-02)`. Like any other detail, it is written on both lines of a relationship.
 
@@ -172,9 +175,21 @@ A store's `README.md` is its entry point. It holds, in the store's own language 
 3. One line per type: ``- `people/`: a person. Properties: `role`, `email`.``
 4. One line per relationship name, with the types it joins and its meaning: ``- `member_of` `people/` -> `teams/`: is a member of the team. From the team: has member.`` When a side can be more than one type, list them with spaces: `` `services/` `datastores/` ``.
 5. Optionally, one line per key used in details, with what it means: ``- `told:` when, and from whom, the store learned the fact.``
-6. The index: one line per thing, grouped under a heading for each type: `- [[people/sam-patel]] Sam Patel = Sammy: senior engineer.` After the link comes the name, the other names after `=`, and after `: ` the summary. When the index is split, this part holds one line per type instead (see [Growing](#growing)).
+6. The index: one line per thing, grouped under a heading for each type: `- [[people/sam-patel]] Sam Patel = Sammy: senior engineer.` After the link comes the name, the other names after `=`, and after `: ` the summary. A name should not contain `: `, so that the summary is easy to find. When the index is split, this part holds one line per type instead (see [Growing](#growing)).
 
 A reader or a program recognises these lines by their shape, not by their headings. A type line starts with a folder in backticks, a detail key line with a key and `:` in backticks, a relationship line with a name in backticks, and an index line with a link.
+
+## Choosing what to record
+
+The format does not decide what becomes a thing, what becomes a line and what stays as free text. These rules of thumb keep a store small, and its facts easy to find.
+
+1. **Make something a thing if you will look it up by name, or link to it from more than one place:** a person, a team, a customer, a project, a card. Otherwise make it a line on the thing it belongs to. An action item is usually one line on its owner's file, linked to what it is about: `- to_do -> [[projects/eta-v2]] (due: 2026-12-11, review the rollout plan)`. Make it a thing of its own only if it needs its own history, or links to several things.
+2. **Write facts as lines, and keep free text short.** If a sentence says who did what, what is true or when, write it as a fact. Free text is for context nobody is likely to ask about. A fact left in free text cannot be found by following links.
+3. **Give a thing its own dates as a property:** `- dates: 2026-12-23/2026-12-27` for an event, `- born: 2020` for a person. Dates on a relationship say when the relationship was true, not when the thing happened.
+4. **Name a thing that has no natural name with a short description of what it is:** "Christmas 2026 in Porto", "Move billing to the new ledger". Its key comes from that name like any other.
+5. **Name people as fully as the source does.** If only a first name is known, use it: `people/marco`. Put titles and short forms in other names: `- aka = Dr Inês Silva`. When a fuller name turns up later, change the `# ` line and keep the key. The person a store belongs to is a thing like any other, and the README can say who it is.
+6. **When two names may be the same thing, keep both and say so.** Link them with a relationship the README declares, such as `- maybe_same_as -> [[people/alice-chen]]` in `people/ally.md`, with the reason as a remark. Merge them once it is confirmed.
+7. **Link a thing to the larger thing it is part of:** `- located_in -> [[places/lisbon]]`. A question about the larger thing then takes a second step. To answer "who lives in Lisbon?", read Lisbon's file and follow its `<-` lines to the places inside it.
 
 ## Working with basic tools
 
@@ -260,16 +275,17 @@ Names, other names, summaries, property names and values, relationship names, fo
 **Keys.** Make a key from the thing's name:
 
 - Write it in lower case, if the script has case.
-- Replace spaces with `-`.
-- Remove `.` and the characters that some systems do not allow in file names: `/ \ : * ? " < > |`.
-- Keep every other letter as it is, including accents and letters of other scripts.
+- Replace spaces, `.` and the characters that some systems do not allow in file names (`/ \ : * ? " < > |`) with `-`, and write several `-` in a row as one.
+- Leave out other punctuation, such as `,` `'` `(` `)` and `!`.
+- Keep letters and digits as they are, including accents and letters of other scripts.
 
-| Name          | Key                    |
-| ------------- | ---------------------- |
-| Sam Patel     | `people/sam-patel`     |
-| Tomás Herrera | `people/tomás-herrera` |
-| Ελένη Παππά   | `people/ελένη-παππά`   |
-| 田中太郎      | `人物/田中太郎`        |
+| Name          | Key                      |
+| ------------- | ------------------------ |
+| Sam Patel     | `people/sam-patel`       |
+| Tomás Herrera | `people/tomás-herrera`   |
+| acme.com      | `organisations/acme-com` |
+| Ελένη Παππά   | `people/ελένη-παππά`     |
+| 田中太郎      | `人物/田中太郎`          |
 
 If the key is already taken, add a word that tells the two things apart: `people/sam-patel-london`.
 
@@ -303,8 +319,8 @@ Create a folder and copy the block below into `README.md`. Replace the parts in 
   - `- member_of -> [[teams/design]]` is a relationship from this thing to another thing.
   - `- member_of <- [[people/ada-park]]` is a relationship from another thing to this thing. In `teams/design.md` it means "Ada Park is a member of the design team".
 - Every relationship is written in both files, with `->` in one and `<-` in the other.
-- Brackets at the end of a fact give details: when it was true, and anything else about it, like `(2023-06-01/.., role: lead)`. `(2023-06-01/2024-09-30)` means true from the first day to the last, both included. `(2023-06-01/..)` means true from that day on. An empty side, as in `(2023-06-01/)`, means the day is not known.
-- A fact that is not struck out is true now. A struck-out fact, `~~like this~~`, is no longer true. If its brackets hold `!`, it was never true, and the text after `!` says why.
+- Brackets at the end of a fact give details: when it was true, and anything else about it, like `(2023-06-01/.., role: lead)`. Dates are optional. `(2023-06-01/2024-09-30)` means true from the first day to the last, both included. `(2023-06-01/..)` means true from that day on, with no end planned. An empty side means a day that is not known: `(2023-06-01/)` means it ends, or ended, on a day that is not known.
+- A fact that is not struck out is true now, or from its start date if that is in the future. A struck-out fact, `~~like this~~`, is no longer true. If its brackets hold `!`, it was never true, and the text after `!` says why.
 - Text below a file's first `## ` heading is free text.
 
 ## How to change this store
@@ -313,7 +329,7 @@ Create a folder and copy the block below into `README.md`. Replace the parts in 
 2. To add a relationship, add the `->` line to the file of the thing it starts from, and the matching `<-` line to the other file. The two lines are the same except for the arrow and the link.
 3. When a fact stops being true, strike it out and add its last day, like `(2023-06-01/2024-09-30)`, in both files. Then add the new fact.
 4. If a fact was never true, strike it out and add `! <reason>` at the end of its brackets, in both files: `(2024-01-01/.. ! recorded by mistake)`, or `(! recorded by mistake)` if it has no dates.
-5. To add a thing, create its file with a `# Name` line and a one-line summary, and add a line for it to the index. Its file name is its name in lower case with `-` for spaces. Keep accents and letters of other scripts: Ada Park is `people/ada-park.md` and Inês Silva is `people/inês-silva.md`.
+5. To add a thing, create its file with a `# Name` line and a one-line summary, and add a line for it to the index. Its file name is its name in lower case, with `-` in place of spaces, dots and the characters `/ \ : * ? " < > |`, and without other punctuation. Keep accents and letters of other scripts: Ada Park is `people/ada-park.md` and Inês Silva is `people/inês-silva.md`.
 6. Before using a new type or relationship name, add it below. Dates are YYYY-MM-DD. When the day or month is not known, write YYYY-MM or YYYY.
 
 ## Types
