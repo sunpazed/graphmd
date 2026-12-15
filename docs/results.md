@@ -260,3 +260,46 @@ What this shows:
    - where an event's dates go
    - whether a title such as "Dr" belongs in a name
    - where to record when a fact was told
+
+### Changes made after round 2, and a rerun
+
+Five changes (commit `72753ee`):
+
+1. After a relationship's link, everything in brackets is details. Other words are kept as a note about the fact, several bracket groups count as one, and the strike-out may cover the brackets. Other lines keep the strict rule, so `- title: Engineer (Payments)` is still one value.
+2. The template says dates may be `YYYY-MM` or `YYYY` when the day or month is not known.
+3. `(2026-12-24/)` on a fact that is not struck out means it ends on a day the store does not know yet. It is no longer an error.
+4. The spec says a relationship that reads the same both ways, such as `sibling_of`, is still written once in each file.
+5. The template tells a reader to make a thing's key from its name and open the file, and to use the index only when that file does not exist or when they only have another name.
+
+Rechecked with these rules, the four round 2 Marco stores have no errors and no warnings. The rerun used new agents, the same prompts and new copies of the stores.
+
+**Read test, graphmd, Opus:**
+
+| Run                | Correct | Reads | Data read | Agent tokens | Time |
+| ------------------ | ------: | ----: | --------: | -----------: | ---: |
+| 89 things, before  |      12 |    27 |     6,649 |       32,766 | 71 s |
+| 89 things, after   |      12 |    29 |     6,916 |       34,469 | 79 s |
+| 901 things, before |      12 |    36 |    10,501 |       40,533 | 82 s |
+| 901 things, after  |      12 |    29 |     5,345 |       31,743 | 83 s |
+
+After the change, the agent at 901 things opened only two type indexes (services and data stores), to find "the ETA model", "the gateway" and "the ledger database". It built every other path from the key rule or from links. It read less data at 901 things than at 89 things (0.77 times), because the 89-thing README holds the whole index. M3 is met on both data read and agent tokens. Each figure is from one run.
+
+**Seeding:**
+
+| Started from | Model  | Facts (of 41) | Relationships the checker cannot read, before and after | Checker errors | Questions (of 6) |
+| ------------ | ------ | ------------: | ------------------------------------------------------: | -------------: | ---------------: |
+| seed README  | Opus   |            41 |                                                  8 to 0 |              0 |                5 |
+| seed README  | Sonnet |            41 |                                                  3 to 0 |              1 |                6 |
+| SPEC.md only | Opus   |            41 |                                                  0 to 0 |              0 |                6 |
+| SPEC.md only | Sonnet |            41 |                                                  0 to 0 |              0 |                6 |
+
+- **All four stores now pass the checker's rules for details, and all four wrote months as months.** Before, two of the four guessed days or moved months into free text.
+- **The one checker error is a real slip.** The agent put `(lives together)` on Joana's line but not on the matching line in Marco's file. The checker reports it as two lines that differ.
+- **The question missed is again Helena on 25 December.** The store says she attends from `(2026-12-24/)`, with the end not known, and the agent said she was "probably there too". Another store used the same form, and its agent named Helena without hedging. A store that used `(2026-12-24/..)` also got a confident answer.
+- **The two seed-README agents made keys differently.** Sonnet wrote `people/ines-silva`; Opus wrote `people/inês-silva`. The template's rule 5 says only "lower case with `-` for spaces". SPEC.md says to keep accents, but the template copied into each store does not.
+- **The SPEC.md runs still asked about:**
+  - where to record when, and from whom, a fact was learned (both runs)
+  - where to declare keys used inside details, such as `role` and `area`
+  - where an event's dates go
+  - how to name the store's owner and people known only by a first name
+  - whether `!` may stand alone in the brackets, and whether its reason may contain a comma (it may, but the text does not say so clearly)
