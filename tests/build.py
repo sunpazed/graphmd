@@ -168,7 +168,7 @@ GM1_CHANGES = [  # the seed's rules, changed for a store that writes each relati
      "the other file. The two lines are the same except for the arrow and the link.",
      "2. To add a relationship, add a `->` line to the file of the thing it starts from."),
     (", in both files. Then add the new fact.", ". Then add the new fact."),
-    ("in its brackets, in both files.", "in its brackets."),
+    ("at the end of its brackets, in both files:", "at the end of its brackets:"),
 ]
 
 

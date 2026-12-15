@@ -35,6 +35,7 @@ NAME_RE = re.compile(r"^(?:(?P<word>[^\s=\[\]]+)\s+)?=\s+(?P<value>\S.*)$")     
 CONT_RE = re.compile(r"^" + LINK + r"$")                                         # - [[teams/platform.member_of]]
 PROP_RE = re.compile(r"^(?P<key>[^\s:=\[\]]+):\s+(?P<value>.+)$")
 TAIL_RE = re.compile(r"^(?P<body>.*?)\s*\((?P<details>[^()]*)\)\s*$")
+LOOKS_LIKE_EDGE_RE = re.compile(r"\s(?:->|<-)\s+" + LINK)
 
 # Details in brackets.
 DATE_RE = re.compile(r"^\d{4}(?:-\d{2}(?:-\d{2})?)?$")
@@ -130,7 +131,7 @@ def parse_details(text):
     Returns None when the brackets are not details, for example '(Payments)'.
     The keys `from` and `until` hold the first and last days of the range."""
     out, bad = {}, []
-    m = re.search(r"(?:^|,)\s*!\s*(?P<reason>.*)$", text)
+    m = re.search(r"(?:^|[,\s])\s*!\s*(?P<reason>.*)$", text)   # `!` and its reason come last
     if m:
         out["!"] = m.group("reason").strip()
         text = text[:m.start()]
@@ -381,6 +382,9 @@ class Store:
                 self._check_dates(f, where)
                 if f.kind == "name":
                     names[f.value.casefold()].append(node.id)
+                if f.kind == "note" and LOOKS_LIKE_EDGE_RE.search(f.text):
+                    self.problem("warning", where, f.line_no,
+                                 "looks like a relationship but cannot be read as one; check the brackets at the end")
                 for link in ANY_LINK_RE.finditer(f.text):
                     target = nfc(link.group("target").strip())
                     if target not in self.files:
@@ -443,8 +447,8 @@ class Store:
             self.problem("error", where, f.line_no, "a fact marked ! must be struck out")
         if d.get("end_unknown") and not f.ended:
             self.problem("error", where, f.line_no, "a fact with an unknown end (date/) must be struck out")
-        if d.get("open") and f.ended:
-            self.problem("error", where, f.line_no, "a struck-out fact cannot have an open end (/..)")
+        if d.get("open") and f.ended and not f.wrong:
+            self.problem("error", where, f.line_no, "a struck-out fact cannot have an open end (/..) unless it is marked !")
         if d.get("until") and not d.get("on") and not f.ended and last_day(d["until"]) < self.today:
             self.problem("warning", where, f.line_no, "end date has passed but the fact is not struck out")
 

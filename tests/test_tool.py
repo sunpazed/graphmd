@@ -82,6 +82,7 @@ def main():
                              ("- ~~member_of -> [[teams/payments]]~~ (2022-01-10/..)", "cannot have an open end"),
                              ("- member_of -> [[teams/payments]] (2022-01-10/)", "unknown end"),
                              ("- member_of -> [[teams/payments]] (! typo)", "marked ! must be struck out"),
+                             ("- member_of -> [[teams/payments]] (since January)", "cannot be read as one"),
                              ("- member_of -> [[teams/payments]] (2022-01-10/2024-01-31)", "end date has passed")]:
             edit(path, lambda t: t.replace(line, bad))
             probs = graphmd.Store(root, today="2026-12-15").check()
@@ -191,7 +192,21 @@ def main():
             assert any("differ only in case" in p[3] for p in probs), probs
         print("ok  other names, brackets that are not details, merged things, continuation files and key forms")
 
-        # 10. The seed is the template in SPEC.md, word for word.
+        # 10. A fact that was never true, written as the agents in the key test wrote it.
+        node = graphmd.Node("people/søren-lund", "people/søren-lund.md")
+        for line in ["- ~~works_on -> [[projects/atlas]]~~ (2024-01-01/.. ! recorded by mistake, never there)",
+                     "- ~~works_on -> [[projects/atlas]]~~ (2024-01-01/.., ! recorded by mistake, never there)"]:
+            f = graphmd.Fact(node, 1, line)
+            assert f.kind == "edge" and f.wrong and f.ended, line
+            assert f.details["!"] == "recorded by mistake, never there" and f.details.get("open"), f.details
+        store = graphmd.Store(root6)
+        store.problems = []
+        store.nodes["people/ada-park"].facts = [graphmd.Fact(store.nodes["people/ada-park"], 9,
+                                                "- ~~member_of -> [[teams/design]]~~ (2023-06-01/.. ! typo)")]
+        assert not any("open end" in p[3] for p in store.check()), store.problems
+        print("ok  a fact marked ! keeps its dates, with or without a comma before the !")
+
+        # 11. The seed is the template in SPEC.md, word for word.
         with open(os.path.join(HERE, "..", "SPEC.md"), encoding="utf-8") as fh:
             spec = fh.read()
         template = spec[spec.index("```markdown\n# <Name of this store>") + len("```markdown\n"):]

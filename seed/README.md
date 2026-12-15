@@ -21,7 +21,7 @@
 1. Write one fact per line. Never delete a fact.
 2. To add a relationship, add the `->` line to the file of the thing it starts from, and the matching `<-` line to the other file. The two lines are the same except for the arrow and the link.
 3. When a fact stops being true, strike it out and add its last day, like `(2023-06-01/2024-09-30)`, in both files. Then add the new fact.
-4. If a fact was never true, strike it out and add `! <reason>` in its brackets, in both files.
+4. If a fact was never true, strike it out and add `! <reason>` at the end of its brackets, in both files: `(2024-01-01/.. ! recorded by mistake)`.
 5. To add a thing, create its file with a `# Name` line and a one-line summary, and add a line for it to the index. Its file name is its name in lower case with `-` for spaces: Ada Park is `people/ada-park.md`.
 6. Before using a new type or relationship name, add it below. Dates are YYYY-MM-DD.
 
