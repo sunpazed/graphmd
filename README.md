@@ -60,7 +60,7 @@ See [docs/results.md](docs/results.md) for the full results. In short:
 
 The tests used Claude models and generated test data, and most conditions ran once. No person has yet read a store to check how readable it is.
 
-**In progress: real data.** An agent built a store of 353 things from two days of real meeting summaries, using only SPEC.md, and the checker found no errors. The store has 1.77 times the words of the summaries. Querying it is the next step. See [docs/results.md](docs/results.md), "Real data".
+**In progress: real data.** An agent built a store of 353 things from two days of real meeting summaries, using only SPEC.md, and the checker found no errors. The store has 1.77 times the words of the summaries. On 12 questions, agents answering from the store got 10 or 11 right and the rest partly right, and read half as much data. Agents that read all the summaries, which still fit in one reading at two days, got all 12 right. See [docs/results.md](docs/results.md), "Real data".
 
 ## Repository layout
 

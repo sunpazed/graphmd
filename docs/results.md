@@ -436,18 +436,37 @@ What the builder found unclear:
 
 It also made judgement calls the notes could not settle: which spellings name the same person or customer, and which team a person is in.
 
+### Query test
+
+A separate Opus agent wrote 12 questions with expected answers from the same summaries:
+
+- 2 single facts
+- 3 that go back from a thing to people
+- 3 that join meetings
+- a decision, a count, a "not recorded" answer and a customer deal
+
+The builder never saw them. New agents answered with only Read: Opus and Sonnet from a read-only copy of the store, and Opus and Sonnet from the 21 summaries.
+
+| Source    | Model  | Right | Partly right | Wrong | Reads | Data read | Agent tokens |  Time |
+| --------- | ------ | ----: | -----------: | ----: | ----: | --------: | -----------: | ----: |
+| Store     | Opus   |    11 |            1 |     0 |    38 |    16,041 |       54,456 | 116 s |
+| Store     | Sonnet |    10 |            2 |     0 |    28 |    14,903 |       45,231 |  50 s |
+| Summaries | Opus   |    12 |            0 |     0 |    21 |    29,519 |       74,676 |  96 s |
+| Summaries | Sonnet |    12 |            0 |     0 |    21 |    29,519 |       71,908 |  59 s |
+
+1. **At this size, reading every summary was more accurate.** The agents with the summaries got all 12 right. With no search, both read all 21 files, so as not to miss an action item.
+2. **The store halved the data read and cut agent tokens by a quarter to a third.** It answered "everything one person committed to" and "how many action items" from one person's file and the action index, without opening the action files.
+3. **Both store agents gave a partial answer to the same question:** how a piece of work moved across three meetings. They missed a pair of deadlines. The deadlines are in the store, in the free text of a file both agents read. So the information survived the build, but it was in prose and was passed over. Facts in free text do not get the benefit of the graph.
+4. **One Sonnet answer garbled who suggested whom** for a review. It read the right file.
+5. **Building cost far more than any one query:** 436,377 agent tokens against a saving of about 20,000 to 25,000 per query. At this size the store pays for itself only after about 20 query sessions.
+
+Two days of summaries (29,519 tokens) still fit in one reading. The round 2 and 3 tests suggest the store's advantage grows with size: at 901 things, JSON lines needed about 107,000 tokens per run, while graphmd needed about 5,000. The next steps test that with more days of meetings.
+
 ### Not done yet
 
-1. **Query test.** A separate Opus agent wrote 12 questions with expected answers from the same summaries:
-   - 2 single facts
-   - 3 that go back from a thing to people
-   - 3 that join meetings
-   - a decision, a count, a "not recorded" answer and a customer deal
-
-   Planned: Opus and Sonnet answer from the store, and Opus from the raw summaries, all with only Read. Compare accuracy and how much each reads.
-2. **A lighter design.** Rebuild with action items and decisions as lines rather than files, and with free text kept short. Compare size, build cost and answers.
-3. **Updates.** Add the meetings of 14 and 15 December to the existing store.
-4. **The spec's open points.** These are from round 3 and from this build:
+1. **A lighter design.** Rebuild with action items and decisions as lines rather than files, and with free text kept short. Compare size, build cost and answers.
+2. **Updates.** Add the meetings of 14 and 15 December to the existing store, then rerun the questions, plus new ones, against the store and against all the summaries.
+3. **The spec's open points.** These are from round 3 and from this build:
    - when something should be a thing
    - colons in names
    - merged files and their summary line
