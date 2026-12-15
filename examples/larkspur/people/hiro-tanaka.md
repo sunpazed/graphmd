@@ -3,9 +3,9 @@ Senior engineer.
 
 - role: senior engineer
 - location: Tokyo
-- member_of -> [[teams/platform]] (from 2021-05-01)
+- member_of -> [[teams/platform]] (2021-05-01/..)
 - leads -> [[projects/sso-rollout]]
-- reports_to -> [[people/tomas-herrera]] (from 2021-05-01)
+- reports_to -> [[people/tomás-herrera]] (2021-05-01/..)
 - works_on -> [[projects/kafka-upgrade]]
 - responded_to -> [[incidents/inc-2024-027]]
 

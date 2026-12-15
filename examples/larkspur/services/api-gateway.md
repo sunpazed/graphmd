@@ -1,7 +1,8 @@
 # API gateway
 Front door for all public and partner API traffic.
 
-- aka: the gateway, gw
+- aka = the gateway
+- aka = gw
 - language: Go
 - customer_facing: yes
 - owned_by -> [[teams/platform]]

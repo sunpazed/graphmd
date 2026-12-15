@@ -1,7 +1,7 @@
 # Driver app backend
 API used by the driver mobile app.
 
-- aka: DAB
+- aka = DAB
 - language: Kotlin
 - customer_facing: no
 - owned_by -> [[teams/mobile]]

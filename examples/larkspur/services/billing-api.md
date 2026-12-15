@@ -1,7 +1,7 @@
 # Billing API
 Creates charges and refunds for customers.
 
-- aka: billing
+- aka = billing
 - language: Kotlin
 - customer_facing: yes
 - owned_by -> [[teams/payments]]

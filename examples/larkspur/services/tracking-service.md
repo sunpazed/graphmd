@@ -1,7 +1,7 @@
 # Tracking service
 Live shipment tracking for customers.
 
-- aka: tracking
+- aka = tracking
 - language: Go
 - customer_facing: yes
 - owned_by -> [[teams/routing]]

@@ -1,12 +1,12 @@
 # Fatima Zahra
 Site reliability engineer.
 
-- aka: FZ
+- aka = FZ
 - role: site reliability engineer
 - location: Casablanca
-- member_of -> [[teams/platform]] (from 2022-03-01)
+- member_of -> [[teams/platform]] (2022-03-01/..)
 - leads -> [[projects/kafka-upgrade]]
-- reports_to -> [[people/tomas-herrera]] (from 2022-03-01)
+- reports_to -> [[people/tomás-herrera]] (2022-03-01/..)
 - works_on -> [[projects/ledger-migration]]
 - responded_to -> [[incidents/inc-2025-019]]
 

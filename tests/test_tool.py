@@ -9,6 +9,7 @@ import re
 import shutil
 import sys
 import tempfile
+import unicodedata
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -59,12 +60,12 @@ def main():
 
         # 2. A mirror line whose dates differ from its partner.
         path = os.path.join(root, "teams/payments.md")
-        edit(path, lambda t: t.replace("member_of <- [[people/ben-okafor]] (from 2022-01-10)",
-                                       "member_of <- [[people/ben-okafor]] (from 2022-02-10)"))
+        edit(path, lambda t: t.replace("member_of <- [[people/ben-okafor]] (2022-01-10/..)",
+                                       "member_of <- [[people/ben-okafor]] (2022-02-10/..)"))
         found = [p for p in errors(root) if "differs from its mirror" in p[3]]
         assert len(found) == 1, found
         print("ok  mirror with different dates reported")
-        edit(path, lambda t: t.replace("(from 2022-02-10)", "(from 2022-01-10)"))
+        edit(path, lambda t: t.replace("(2022-02-10/..)", "(2022-01-10/..)"))
 
         # 3. A link to a file that does not exist.
         path = os.path.join(root, "people/ben-okafor.md")
@@ -74,13 +75,19 @@ def main():
         print("ok  broken link reported")
         edit(path, lambda t: t.replace("\n- works_on -> [[projects/nope]]", ""))
 
-        # 4. A struck-out fact with no until date, and a bad date.
-        edit(path, lambda t: re.sub(r"- member_of -> \[\[teams/payments\]\] \(from 2022-01-10\)",
-                                    "- ~~member_of -> [[teams/payments]]~~ (from 2022-01-1x)", t))
-        probs = graphmd.Store(root).check()
-        assert any("not a date" in p[3] for p in probs), probs
-        assert any("no 'until' date" in p[3] for p in probs), probs
-        print("ok  bad date and struck-out fact without until reported")
+        # 4. Bad dates, and the rules on struck-out facts.
+        line = "- member_of -> [[teams/payments]] (2022-01-10/..)"
+        for bad, message in [("- member_of -> [[teams/payments]] (2022-01-1x/..)", "not a date"),
+                             ("- member_of -> [[teams/payments]] (2024-01-10/2022-01-10)", "starts after it ends"),
+                             ("- ~~member_of -> [[teams/payments]]~~ (2022-01-10/..)", "cannot have an open end"),
+                             ("- member_of -> [[teams/payments]] (2022-01-10/)", "unknown end"),
+                             ("- member_of -> [[teams/payments]] (! typo)", "marked ! must be struck out"),
+                             ("- member_of -> [[teams/payments]] (2022-01-10/2024-01-31)", "end date has passed")]:
+            edit(path, lambda t: t.replace(line, bad))
+            probs = graphmd.Store(root, today="2026-12-15").check()
+            assert any(message in p[3] for p in probs), (message, probs)
+            edit(path, lambda t: t.replace(bad, line))
+        print("ok  bad dates, start after end, and the rules on struck-out facts reported")
 
         # 5. A relationship between the wrong types of thing (member_of must point to a team).
         root3 = os.path.join(tmp, "store3")
@@ -101,7 +108,7 @@ def main():
         graphmd.Store(root2).fix()
         assert errors(root2) == [], errors(root2)
         assert "services/new-thing" in graphmd.Store(root2).index
-        assert "- [[services/new-thing]] New thing — A test." in under(os.path.join(root2, "README.md"), "### services")
+        assert "- [[services/new-thing]] New thing: A test." in under(os.path.join(root2, "README.md"), "### services")
         print("ok  unindexed thing reported; fix added the mirror and the index line under its type")
 
         # 7. A new store made from the seed, where only the -> lines were written.
@@ -111,27 +118,28 @@ def main():
         shutil.copy(os.path.join(HERE, "..", "seed", "README.md"), root4)
         assert errors(root4) == [], "the seed on its own should have no errors"
         with open(os.path.join(root4, "people/ada-park.md"), "w", encoding="utf-8") as fh:
-            fh.write("# Ada Park\nDesigner.\n\n- aka: Ada\n- member_of -> [[teams/design]] (from 2023-06-01)\n")
+            fh.write("# Ada Park\nDesigner.\n\n- aka = Ada\n- member_of -> [[teams/design]] (2023-06-01/..)\n")
         with open(os.path.join(root4, "teams/design.md"), "w", encoding="utf-8") as fh:
             fh.write("# Design\nThe design team.\n")
         assert [p for p in errors(root4) if "missing mirror" in p[3]], "a store with no <- lines must still be checked"
-        assert [p for p in graphmd.Store(root4).check(mirrored=False) if p[0] == "error"] == []
+        assert not [p for p in graphmd.Store(root4).check(mirrored=False) if "missing mirror" in p[3]]
         graphmd.Store(root4).fix()
         assert errors(root4) == [], errors(root4)
         readme = os.path.join(root4, "README.md")
-        assert under(readme, "### people") == ["- [[people/ada-park]] Ada Park (aka Ada) — Designer."], under(readme, "### people")
-        assert under(readme, "### teams") == ["- [[teams/design]] Design — The design team."], under(readme, "### teams")
+        assert under(readme, "### people") == ["- [[people/ada-park]] Ada Park = Ada: Designer."], under(readme, "### people")
+        assert under(readme, "### teams") == ["- [[teams/design]] Design: The design team."], under(readme, "### teams")
         print("ok  store with only -> lines reported; fix added the <- line and an index heading per type")
 
-        # 8. Stores whose index is split into one file per type, and per letter.
-        build.SPLIT_INDEX, build.SPLIT_AT = True, 10   # 29 people: split by letter; 7 teams: one file
+        # 8. Stores whose index is split into one file per type, and into numbered parts.
+        build.SPLIT_INDEX, build.SPLIT_AT = True, 10   # 29 people: three parts; 7 teams: one file
         root5 = os.path.join(tmp, "store5")
         write_gm(root5, True)
-        new = {"people/zoe-new": "# Zoe New\nTester.\n\n- aka: Zed\n",
+        new = {"people/zoe-new": "# Zoe New\nTester.\n\n- aka = Zed\n",
                "people/anna-new": "# Anna New\nTester.\n",
                "teams/new-team": "# New team\nA test.\n",
                "sites/hq": "# HQ\nHead office.\n"}
         os.makedirs(os.path.join(root5, "sites"))
+        edit(os.path.join(root5, "README.md"), lambda t: t.replace("## Types\n\n", "## Types\n\n- `sites/`: an office.\n"))
         for nid, text in new.items():
             with open(os.path.join(root5, nid + ".md"), "w", encoding="utf-8") as fh:
                 fh.write(text)
@@ -139,15 +147,59 @@ def main():
         store = graphmd.Store(root5)
         assert errors(root5) == [], errors(root5)
         where = {nid: store.index[nid][0] for nid in new}
-        assert where == {"people/zoe-new": "people/index-z.md", "people/anna-new": "people/index-a.md",
+        assert where == {"people/zoe-new": "people/index-3.md", "people/anna-new": "people/index-1.md",
                          "teams/new-team": "teams/index.md", "sites/hq": "sites/index.md"}, where
-        a_lines = [l for l in read(os.path.join(root5, "people/index-a.md")) if l.startswith("- [[")]
-        assert a_lines == sorted(a_lines), "index lines must stay in order"
-        assert any(l.startswith("- `people/index-z.md`") for l in under(os.path.join(root5, "people/index.md"), "## Files"))
-        assert "- Zed: [[people/zoe-new]] Zoe New" in under(os.path.join(root5, "people/index.md"), "## Other names")
+        part1 = [l for l in read(os.path.join(root5, "people/index-1.md")) if l.startswith("- [[")]
+        assert part1 == sorted(part1), "index lines must stay in order"
+        assert "- Zed = [[people/zoe-new]]" in read(os.path.join(root5, "people/index.md"))
         assert under(os.path.join(root5, "README.md"), "## Index")[-1].startswith("- `sites/index.md`"), \
             "the README lists types in their own order, so a new type goes at the end"
-        print("ok  fix added index lines to the right file when the index is split by type and by letter")
+        print("ok  fix added index lines to the right file when the index is split by type and into parts")
+
+        # 9. Other parts of the format: other names without a word, brackets that are not details,
+        #    a merged thing, a continuation file, a key that is not in NFC form, and keys that differ in case.
+        root6 = os.path.join(tmp, "store6")
+        os.makedirs(os.path.join(root6, "people"))
+        os.makedirs(os.path.join(root6, "teams"))
+        shutil.copy(os.path.join(HERE, "..", "seed", "README.md"), root6)
+        files = {
+            "people/ada-park.md": "# Ada Park\nDesigner.\n\n- = Ada P\n- role: Designer (Payments)\n- member_of -> [[teams/design]] (2023-06-01/..)\n",
+            "people/ada-p.md": "# Ada P\nA duplicate of Ada Park.\n\n- same_as = [[people/ada-park]]\n",
+            "teams/design.md": "# Design\nThe design team.\n\n- [[teams/design.member_of]]\n",
+            "teams/design.member_of.md": "# Design: members\n\n- member_of <- [[people/ada-park]] (2023-06-01/..)\n",
+        }
+        for name, text in files.items():
+            with open(os.path.join(root6, name), "w", encoding="utf-8") as fh:
+                fh.write(text)
+        graphmd.Store(root6).fix()
+        store = graphmd.Store(root6)
+        assert errors(root6) == [], errors(root6)
+        ada = store.nodes["people/ada-park"]
+        assert ada.other_names() == ["Ada P"] and ada.props("role") == ["Designer (Payments)"], ada.facts
+        assert store.nodes["people/ada-p"].merged_into() == "people/ada-park" and "people/ada-p" not in store.index
+        assert store.into("teams/design", "member_of") and "teams/design.member_of" not in store.nodes
+        decomposed = unicodedata.normalize("NFD", "people/tomás.md")
+        with open(os.path.join(root6, decomposed), "w", encoding="utf-8") as fh:
+            fh.write("# Tomás\nA test.\n")
+        with open(os.path.join(root6, "people/Ada-Park.md"), "w", encoding="utf-8") as fh:
+            fh.write("# Ada Park\nA second file.\n")
+        probs = graphmd.Store(root6).check()
+        on_disk = set(os.listdir(os.path.join(root6, "people")))
+        if decomposed.split("/")[1] in on_disk:   # some file systems store names in composed form whatever is written
+            assert any("not in Unicode composed form" in p[3] for p in probs), probs
+        if {"Ada-Park.md", "ada-park.md"} <= on_disk:  # file systems that ignore case keep only one of the two
+            assert any("differ only in case" in p[3] for p in probs), probs
+        print("ok  other names, brackets that are not details, merged things, continuation files and key forms")
+
+        # 10. The seed is the template in SPEC.md, word for word.
+        with open(os.path.join(HERE, "..", "SPEC.md"), encoding="utf-8") as fh:
+            spec = fh.read()
+        template = spec[spec.index("```markdown\n# <Name of this store>") + len("```markdown\n"):]
+        template = template[:template.index("\n```")] + "\n"
+        assert "".join(read(os.path.join(HERE, "..", "seed", "README.md"))) and \
+            open(os.path.join(HERE, "..", "seed", "README.md"), encoding="utf-8").read() == template, \
+            "seed/README.md must be the template in SPEC.md"
+        print("ok  seed/README.md matches the template in SPEC.md")
     finally:
         build.SPLIT_INDEX, build.SPLIT_AT = split
         shutil.rmtree(tmp)

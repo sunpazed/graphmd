@@ -1,7 +1,7 @@
 # Data warehouse
 Column store for analytics.
 
-- aka: DW
+- aka = DW
 - engine: ClickHouse
 - owned_by -> [[teams/data]]
 

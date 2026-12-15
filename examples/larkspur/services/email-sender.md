@@ -8,4 +8,4 @@ Sends transactional email.
 
 - depends_on <- [[services/invoice-worker]]
 - depends_on <- [[services/notifications]]
-- ~~depends_on <- [[services/legacy-invoicer]]~~ (until 2024-03-31)
+- ~~depends_on <- [[services/legacy-invoicer]]~~ (/2024-03-31)

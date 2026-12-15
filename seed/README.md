@@ -1,41 +1,39 @@
-# Name of this memory
+# <Name of this store>
 
-What this store holds and who uses it, in one or two sentences.
+<What this store holds and who uses it, in one or two sentences.>
 
 ## How to read this store
 
-- Each thing has one file. The folder is its type and the file name is its id: `people/ada-park.md`.
-- `[[people/ada-park]]` is a link to that file. Add `.md` to get the file name.
-- In a thing's file, each line that starts with `- ` is one fact about that thing.
-  - `- role: designer` is a property. `aka` lists other names.
+- Each thing has one file. The folder is its type. The path without `.md` is its key: `people/ada-park.md` has the key `people/ada-park`.
+- `[[people/ada-park]]` is a link to that file.
+- Each line that starts with `- `, above a file's first `## ` heading, is one fact:
+  - `- role: designer` is a property.
+  - `- aka = Ada` is another name for the thing.
   - `- member_of -> [[teams/design]]` is a relationship from this thing to another thing.
-  - `- member_of <- [[people/ada-park]]` is a relationship from another thing to this thing. In `teams/design.md` it means "Ada Park is a member of the Design team".
-- Every relationship is written in both files, with `->` in one and `<-` in the other. So a thing's file lists all its relationships, in both directions.
-- Brackets at the end of a line give details: `(from 2023-06-01, until 2024-09-30)` are the first and last days the fact was true.
-- A fact that is no longer true is struck out, like `- ~~member_of -> [[teams/research]]~~ (from 2021-03-01, until 2023-05-31)`. Facts are never deleted. A fact that is not struck out is true now.
-- Text under `## Notes` is free text.
+  - `- member_of <- [[people/ada-park]]` is a relationship from another thing to this thing. In `teams/design.md` it means "Ada Park is a member of the design team".
+- Every relationship is written in both files, with `->` in one and `<-` in the other.
+- Brackets at the end of a fact give details. `(2023-06-01/2024-09-30)` means true from the first day to the last, both included. `(2023-06-01/..)` means true from that day on. An empty side, as in `(2023-06-01/)`, means the day is not known.
+- A fact that is not struck out is true now. A struck-out fact, `~~like this~~`, is no longer true. If its brackets hold `!`, it was never true, and the text after `!` says why.
+- Text below a file's first `## ` heading is free text.
 
 ## How to change this store
 
-1. Write one fact per line.
-2. To add a relationship, add the `->` line to the file of the thing it starts from, and the matching `<-` line to the other thing's file. Both lines have the same name, brackets and strike-out; only the arrow and the link differ.
-3. When a fact stops being true, strike it out and add `until` with the last day it was true, in both files. Then add the new fact.
-4. If a fact was never true, strike it out and add `wrong: <reason>` in the brackets.
-5. To add a thing, create its file with a `# Name` line and a one-line summary, then add a line for it to the index below.
-6. Before using a new type or relationship name, add it to the lists below. Dates are YYYY-MM-DD.
+1. Write one fact per line. Never delete a fact.
+2. To add a relationship, add the `->` line to the file of the thing it starts from, and the matching `<-` line to the other file. The two lines are the same except for the arrow and the link.
+3. When a fact stops being true, strike it out and add its last day, like `(2023-06-01/2024-09-30)`, in both files. Then add the new fact.
+4. If a fact was never true, strike it out and add `! <reason>` in its brackets, in both files.
+5. To add a thing, create its file with a `# Name` line and a one-line summary, and add a line for it to the index. Its file name is its name in lower case with `-` for spaces: Ada Park is `people/ada-park.md`.
+6. Before using a new type or relationship name, add it below. Dates are YYYY-MM-DD.
 
 ## Types
 
-One line per type of thing:
-
-- `people/` person: a person. Properties: role.
+- `people/`: a person. Properties: `role`.
+- `teams/`: a team.
 
 ## Relationships
 
-One line per relationship name:
-
-- `member_of` person -> team: belongs to the team
+- `member_of` `people/` -> `teams/`: is a member of the team. From the team: has member.
 
 ## Index
 
-One line per thing, under a heading for its folder, like `- [[people/ada-park]] Ada Park (aka Ada) — Designer.`
+One line per thing, under a heading for its type, like `- [[people/ada-park]] Ada Park = Ada: designer.`

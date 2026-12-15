@@ -1,15 +1,16 @@
 # Platform team
 Runs shared infrastructure: the gateway, auth, messaging and databases.
 
-- aka: infra, platform eng
+- aka = infra
+- aka = platform eng
 - slack: #team-platform
 
-- member_of <- [[people/tomas-herrera]] (from 2020-06-01)
-- member_of <- [[people/hiro-tanaka]] (from 2021-05-01)
-- member_of <- [[people/fatima-zahra]] (from 2022-03-01)
-- member_of <- [[people/sam-patel]] (from 2024-10-01)
-- ~~member_of <- [[people/owen-price]]~~ (from 2023-09-01, until 2025-06-30)
-- leads <- [[people/tomas-herrera]] (from 2020-06-01)
+- member_of <- [[people/tomás-herrera]] (2020-06-01/..)
+- member_of <- [[people/hiro-tanaka]] (2021-05-01/..)
+- member_of <- [[people/fatima-zahra]] (2022-03-01/..)
+- member_of <- [[people/sam-patel]] (2024-10-01/..)
+- ~~member_of <- [[people/owen-price]]~~ (2023-09-01/2025-06-30)
+- leads <- [[people/tomás-herrera]] (2020-06-01/..)
 - owned_by <- [[services/api-gateway]]
 - owned_by <- [[services/auth-service]]
 - owned_by <- [[services/notifications]]

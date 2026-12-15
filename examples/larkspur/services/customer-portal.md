@@ -1,11 +1,11 @@
 # Customer portal
 Web app where customers track shipments and pay invoices.
 
-- aka: the portal
+- aka = the portal
 - language: TypeScript
 - customer_facing: yes
-- owned_by -> [[teams/customer-tools]] (from 2022-05-01)
-- ~~owned_by -> [[teams/routing]]~~ (from 2020-10-01, until 2022-04-30)
+- owned_by -> [[teams/customer-tools]] (2022-05-01/..)
+- ~~owned_by -> [[teams/routing]]~~ (2020-10-01/2022-04-30)
 - depends_on -> [[services/api-gateway]]
 - depends_on -> [[services/billing-api]]
 - depends_on -> [[services/tracking-service]]

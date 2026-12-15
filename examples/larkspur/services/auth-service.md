@@ -1,7 +1,7 @@
 # Auth service
 Logins, tokens and permissions.
 
-- aka: auth
+- aka = auth
 - language: Go
 - customer_facing: no
 - owned_by -> [[teams/platform]]

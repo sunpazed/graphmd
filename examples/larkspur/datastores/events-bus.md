@@ -1,7 +1,8 @@
 # Event bus
 Kafka cluster that carries events between services.
 
-- aka: Kafka, the bus
+- aka = Kafka
+- aka = the bus
 - engine: Kafka 3.7
 - owned_by -> [[teams/platform]]
 

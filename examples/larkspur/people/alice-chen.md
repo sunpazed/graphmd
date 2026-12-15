@@ -1,15 +1,16 @@
 # Alice Chen
 Staff engineer.
 
-- aka: Ally, @achen
+- aka = Ally
+- aka = @achen
 - role: staff engineer
 - location: Lisbon
 - started: 2021-03-01
-- member_of -> [[teams/payments]] (from 2023-06-01)
-- ~~member_of -> [[teams/routing]]~~ (from 2021-03-01, until 2023-05-31)
+- member_of -> [[teams/payments]] (2023-06-01/..)
+- ~~member_of -> [[teams/routing]]~~ (2021-03-01/2023-05-31)
 - leads -> [[projects/ledger-migration]]
-- reports_to -> [[people/deepa-raman]] (from 2023-06-01)
-- ~~reports_to -> [[people/grace-liu]]~~ (from 2021-03-01, until 2023-05-31)
+- reports_to -> [[people/deepa-raman]] (2023-06-01/..)
+- ~~reports_to -> [[people/grace-liu]]~~ (2021-03-01/2023-05-31)
 - responded_to -> [[incidents/inc-2026-021]]
 
 - commanded_by <- [[incidents/inc-2025-033]]

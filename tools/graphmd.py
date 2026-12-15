@@ -1,71 +1,119 @@
 #!/usr/bin/env python3
-"""graphmd: parse, check and query a graphmd store.
+"""graphmd: parse, check and repair a graphmd store (format version 0.4, see SPEC.md).
 
-A store is a folder with a README.md (rules, types, relationships, index)
-and one markdown file per thing, at <type-folder>/<id>.md.
+A store is a folder with a README.md (rules, types, relationship names, index)
+and one markdown file per thing, at <type-folder>/<key>.md.
 
 Usage:
   graphmd.py check <store>            report problems (exit 1 on errors)
   graphmd.py stats <store>            counts of things, facts and relationships
-  graphmd.py show <store> <id>        facts about one thing, both directions
+  graphmd.py show <store> <key>       facts about one thing, both directions
   graphmd.py fix <store>              add missing mirror lines and index lines
 
-Add --write-once to check or fix a store that writes each relationship only in
-the file it starts from. Its missing <- lines are then not errors, and fix does
-not add them.
+Options:
+  --write-once        the store writes each relationship only in the file it
+                      starts from: missing <- lines are not errors, and fix
+                      does not add them
+  --today=YYYY-MM-DD  the date used to find facts whose end date has passed
 
 Only the Python standard library is used. Works on Python 3.9+.
 """
 
+import datetime
 import os
 import re
 import sys
+import unicodedata
 from collections import defaultdict
 
 LINK = r"\[\[(?P<target>[^\]|#]+)(?:\|[^\]]*)?\]\]"
-EDGE_RE = re.compile(r"^(?P<rel>[a-z][a-z0-9_]*)\s+(?P<arrow>->|<-)\s+" + LINK + r"$")
-PROP_RE = re.compile(r"^(?P<key>[a-z][a-z0-9_ ]*?):\s+(?P<value>.+)$")
+ANY_LINK_RE = re.compile(LINK)
+
+# Facts, matched after the strike-out marks and the details in brackets are removed.
+EDGE_RE = re.compile(r"^(?P<rel>[^\s\[\]~]+)\s+(?P<arrow>->|<-)\s+" + LINK + r"$")
+NAME_RE = re.compile(r"^(?:(?P<word>[^\s=\[\]]+)\s+)?=\s+(?P<value>\S.*)$")     # - aka = Sammy, - = Sammy
+CONT_RE = re.compile(r"^" + LINK + r"$")                                         # - [[teams/platform.member_of]]
+PROP_RE = re.compile(r"^(?P<key>[^\s:=\[\]]+):\s+(?P<value>.+)$")
 TAIL_RE = re.compile(r"^(?P<body>.*?)\s*\((?P<details>[^()]*)\)\s*$")
-DATE_RE = re.compile(r"^\d{4}(-\d{2}(-\d{2})?)?$")
+
+# Details in brackets.
+DATE_RE = re.compile(r"^\d{4}(?:-\d{2}(?:-\d{2})?)?$")
+DATEISH = r"[0-9][0-9A-Za-z?\-]*"
+RANGE_RE = re.compile(r"^(?P<start>%s)?/(?P<end>%s|\.\.)?$" % (DATEISH, DATEISH))
+ONE_DATE_RE = re.compile(r"^\d{4}[0-9A-Za-z?\-]*$")
+DETAIL_KV_RE = re.compile(r"^(?P<key>[^\s:,]+):\s*(?P<value>.+)$")
+DATE_KEYS = ("range", "from", "until", "on", "open", "end_unknown", "!")
+
+# README and index lines, recognised by shape.
 INDEX_RE = re.compile(r"^- " + LINK + r"\s*(?P<rest>.*)$")
-POINTER_RE = re.compile(r"^- `(?P<target>[^`]+)`")          # - `people/index.md`: 29 people
-OTHER_NAME_RE = re.compile(r"^- [^\[]*" + LINK)              # - Ally, @achen: [[people/alice-chen]] Alice Chen
-SKIP_FILES = {"README.md", "index.md"}
+TYPE_DECL_RE = re.compile(r"^- `(?P<folder>[^`/]+)/`:?\s*(?P<desc>.*)$")
+REL_DECL_RE = re.compile(r"^- `(?P<rel>[^`/]+)`(?P<rest>.*)$")
+REL_ENDS_RE = re.compile(r"^\s*(?P<src>(?:`[^`/]+/`[\s,]*)+)->\s*(?P<dst>(?:`[^`/]+/`[\s,]*)+)")
+FOLDER_RE = re.compile(r"`([^`/]+)/`")
+POINTER_RE = re.compile(r"^- `(?P<target>[^`]+\.md)`")                          # - `people/index.md`
+PART_RE = re.compile(r"^- `(?P<file>[^`]+/index-[^`]+\.md)`\s*(?P<target>\S*)")   # - `people/index-2.md` hannah-brooks
+OTHER_NAME_RE = re.compile(r"^- (?P<name>.+?) = " + LINK + r"\s*$")              # - Ally = [[people/alice-chen]]
+
+THING_LINES = 80
+
+
+def nfc(text):
+    return unicodedata.normalize("NFC", text)
 
 
 class Fact:
-    """One `- ` line in a thing's file."""
+    """One `- ` line in a thing's file.
 
-    def __init__(self, node, line_no, text):
+    kind is one of: edge (relationship), name (another name), same_as (merged
+    into the linked thing), cont (more facts in the linked file), prop, note."""
+
+    def __init__(self, node, line_no, text, path=None):
         self.node = node
+        self.path = path or node.path
         self.line_no = line_no
         self.text = text
-        self.kind = "note"  # edge | prop | note
+        self.kind = "note"
         self.rel = self.arrow = self.target = None
         self.key = self.value = None
-        self.ended = "~~" in text
         self.details = {}
+        self.bad_dates = []
         body = text[2:].strip()
+        self.ended = body.startswith("~~")
         m = TAIL_RE.match(body)
         if m and m.group("body"):
-            body = m.group("body")
-            self.details = parse_details(m.group("details"))
+            details = parse_details(m.group("details"))
+            if details is not None:
+                body = m.group("body")
+                self.details, self.bad_dates = details
         body = body.replace("~~", "").strip()
         m = EDGE_RE.match(body)
         if m:
             self.kind = "edge"
-            self.rel, self.arrow, self.target = m.group("rel"), m.group("arrow"), m.group("target").strip()
+            self.rel, self.arrow, self.target = m.group("rel"), m.group("arrow"), nfc(m.group("target").strip())
+            return
+        m = NAME_RE.match(body)
+        if m:
+            self.key, self.value = m.group("word"), m.group("value").strip()
+            link = CONT_RE.match(self.value)
+            if link:
+                self.kind, self.target = "same_as", nfc(link.group("target").strip())
+            else:
+                self.kind = "name"
+            return
+        m = CONT_RE.match(body)
+        if m:
+            self.kind, self.target = "cont", nfc(m.group("target").strip())
             return
         m = PROP_RE.match(body)
         if m:
             self.kind = "prop"
-            self.key, self.value = m.group("key").strip(), m.group("value").strip()
+            self.key, self.value = m.group("key"), m.group("value").strip()
             return
         self.value = body
 
     @property
     def wrong(self):
-        return "wrong" in self.details
+        return "!" in self.details
 
     @property
     def current(self):
@@ -73,23 +121,78 @@ class Fact:
 
     def mirror_key(self):
         """What the matching line in the other file must contain."""
-        return (self.rel, self.ended, tuple(sorted(self.details.items())))
+        return (self.rel, self.ended, render_details(self.details))
 
 
 def parse_details(text):
-    """'from 2023-06-01, until 2024-09-30, wrong: typo' -> dict."""
-    out = {}
+    """'2022-02-01/2024-09-30, role: reviewer, ! typo' -> (details, bad dates).
+
+    Returns None when the brackets are not details, for example '(Payments)'.
+    The keys `from` and `until` hold the first and last days of the range."""
+    out, bad = {}, []
+    m = re.search(r"(?:^|,)\s*!\s*(?P<reason>.*)$", text)
+    if m:
+        out["!"] = m.group("reason").strip()
+        text = text[:m.start()]
     for part in [p.strip() for p in text.split(",") if p.strip()]:
-        m = re.match(r"^(from|until)\s+(\S+)$", part)
-        if m:
-            out[m.group(1)] = m.group(2)
+        r = RANGE_RE.match(part)
+        if r and (r.group("start") or r.group("end")) and "range" not in out:
+            out["range"] = part
+            if r.group("start"):
+                out["from"] = r.group("start")
+            end = r.group("end")
+            if end == "..":
+                out["open"] = True
+            elif end:
+                out["until"] = end
+            else:
+                out["end_unknown"] = True
+            bad += [d for d in (r.group("start"), end) if d and d != ".." and not valid_date(d)]
             continue
-        if ":" in part:
-            k, v = part.split(":", 1)
-            out[k.strip()] = v.strip()
-        else:
-            out[part] = True
-    return out
+        if ONE_DATE_RE.match(part) and "range" not in out:
+            out["range"] = out["on"] = out["from"] = out["until"] = part
+            bad += [part] if not valid_date(part) else []
+            continue
+        kv = DETAIL_KV_RE.match(part)
+        if kv:
+            out[kv.group("key")] = kv.group("value").strip()
+            continue
+        return None
+    return out, bad
+
+
+def render_details(details):
+    """The canonical text inside the brackets, without the brackets."""
+    parts = [details["range"]] if "range" in details else []
+    parts += ["%s: %s" % (k, v) for k, v in details.items() if k not in DATE_KEYS]
+    if "!" in details:
+        parts.append(("! " + details["!"]).strip())
+    return ", ".join(parts)
+
+
+def valid_date(text):
+    if not DATE_RE.match(text):
+        return False
+    parts = [int(p) for p in text.split("-")] + [1, 1]
+    try:
+        datetime.date(parts[0], parts[1], parts[2])
+        return True
+    except ValueError:
+        return False
+
+
+def first_day(text):
+    return text + ["-01-01", "-01"][text.count("-")] if text.count("-") < 2 else text
+
+
+def last_day(text):
+    if text.count("-") == 0:
+        return text + "-12-31"
+    if text.count("-") == 1:
+        y, m = int(text[:4]), int(text[5:7])
+        nxt = datetime.date(y + (m == 12), m % 12 + 1, 1)
+        return (nxt - datetime.timedelta(days=1)).isoformat()
+    return text
 
 
 class Node:
@@ -107,31 +210,26 @@ class Node:
         return [f.value for f in self.facts
                 if f.kind == "prop" and f.key == key and (f.current or not current_only)]
 
+    def other_names(self):
+        return [f.value for f in self.facts if f.kind == "name" and f.current]
+
+    def merged_into(self):
+        return next((f.target for f in self.facts if f.kind == "same_as" and f.current), None)
+
 
 class Store:
-    def __init__(self, root):
+    def __init__(self, root, today=None):
         self.root = os.path.abspath(root)
+        self.today = today or datetime.date.today().isoformat()
         self.nodes = {}
         self.types = {}          # folder -> description
         self.rels = {}           # relationship name -> description
-        self.index = {}          # id -> (line_no, text)
+        self.rel_ends = {}       # relationship -> (source folders, target folders)
+        self.index = {}          # key -> (file, line_no, text after the link)
         self.index_files = []
-        self.type_names = {}     # type name ("data store") -> folder ("datastores")
-        self.rel_ends = {}       # relationship -> (allowed source folders, allowed target folders)
+        self.files = {}          # key -> path, for things and continuation files
         self.problems = []
         self._load()
-
-    def _type_list(self, text):
-        """'service, data store or vendor' -> {'services', 'datastores', 'vendors'}; None if unknown words."""
-        words = [w.strip().lower() for w in re.split(r",|\bor\b", text) if w.strip()]
-        folders = set()
-        for w in words:
-            w = re.sub(r"\s*\(.*\)$", "", w)
-            folder = self.type_names.get(w) or self.type_names.get(w.rstrip("s"))
-            if not folder:
-                return None  # free text we cannot map: do not check this side
-            folders.add(folder)
-        return folders
 
     # ---------- loading ----------
     def _load(self):
@@ -140,6 +238,7 @@ class Store:
             self._load_readme(readme)
         else:
             self.problem("error", "README.md", 0, "store has no README.md")
+        continuations = []
         for folder in sorted(os.listdir(self.root)):
             fpath = os.path.join(self.root, folder)
             if folder.startswith(".") or not os.path.isdir(fpath):
@@ -147,40 +246,42 @@ class Store:
             for name in sorted(os.listdir(fpath)):
                 if not name.endswith(".md"):
                     continue
-                if name in SKIP_FILES or name.startswith("index-"):
+                if name in ("README.md", "index.md") or name.startswith("index-"):
                     self._load_index_file(os.path.join(fpath, name))
                     continue
-                node_id = folder + "/" + name[:-3]
-                self._load_node(node_id, os.path.join(fpath, name))
+                key = nfc(folder + "/" + name[:-3])
+                if key != folder + "/" + name[:-3]:
+                    self.problem("warning", folder + "/" + name, 0, "file name is not in Unicode composed form (NFC)")
+                self.files[key] = os.path.join(fpath, name)
+                if "." in name[:-3]:
+                    continuations.append(key)
+                else:
+                    self._load_node(key, os.path.join(fpath, name))
+        for key in continuations:
+            base = key.split(".", 1)[0]
+            if base in self.nodes:
+                self._load_facts(self.nodes[base], self.files[key])
+            else:
+                self.problem("error", os.path.relpath(self.files[key], self.root), 0,
+                             "continuation file for [[%s]], which has no file" % base)
 
-    def _sections(self, path):
-        section = None
+    def _load_readme(self, path):
         with open(path, encoding="utf-8") as fh:
             for i, line in enumerate(fh, 1):
                 line = line.rstrip("\n")
-                if line.startswith("## "):
-                    section = line[3:].strip().lower()
-                yield i, section, line
-
-    def _load_readme(self, path):
-        for i, section, line in self._sections(path):
-            if section is None:
-                continue
-            if section.startswith("types"):
-                m = re.match(r"^- `([^`/]+)/?`\s*(.*)$", line)
+                m = TYPE_DECL_RE.match(line)
                 if m:
-                    self.types[m.group(1)] = m.group(2)
-                    name = m.group(2).split(":")[0].strip().lower()
-                    if name:
-                        self.type_names[name] = m.group(1)
-            elif section.startswith("relationships"):
-                m = re.match(r"^- `([a-z][a-z0-9_]*)`\s*(.*)$", line)
-                if m:
-                    self.rels[m.group(1)] = m.group(2)
-                    ends = re.match(r"^(.+?)\s+->\s+(.+?)(?::|$)", m.group(2))
+                    self.types[nfc(m.group("folder"))] = m.group("desc")
+                    continue
+                m = REL_DECL_RE.match(line)
+                if m and not m.group("rel").endswith(".md"):
+                    rel = m.group("rel")
+                    self.rels[rel] = m.group("rest")
+                    ends = REL_ENDS_RE.match(m.group("rest"))
                     if ends:
-                        self.rel_ends[m.group(1)] = (self._type_list(ends.group(1)), self._type_list(ends.group(2)))
-            elif section.startswith("index"):
+                        self.rel_ends[rel] = (set(map(nfc, FOLDER_RE.findall(ends.group("src")))),
+                                              set(map(nfc, FOLDER_RE.findall(ends.group("dst")))))
+                    continue
                 self._index_line(path, i, line)
 
     def _load_index_file(self, path):
@@ -193,30 +294,38 @@ class Store:
         m = INDEX_RE.match(line)
         if not m:
             return
-        target = m.group("target").strip()
-        rel = os.path.relpath(path, self.root)
+        target = nfc(m.group("target").strip())
+        where = os.path.relpath(path, self.root)
         if target in self.index:
-            self.problem("warning", rel, i, "[[%s]] is listed in the index more than once" % target)
-        self.index[target] = (rel, i, m.group("rest"))
+            self.problem("warning", where, i, "[[%s]] is listed in the index more than once" % target)
+        self.index[target] = (where, i, m.group("rest"))
 
     def _load_node(self, node_id, path):
         node = Node(node_id, path)
-        in_notes = False
         with open(path, encoding="utf-8") as fh:
             lines = fh.read().split("\n")
         node.line_count = len([l for l in lines if l.strip()])
-        for i, line in enumerate(lines, 1):
+        for line in lines:
             if line.startswith("# ") and node.title is None:
                 node.title = line[2:].strip()
-            elif line.startswith("## "):
-                in_notes = True
-            elif in_notes:
-                node.notes.append(line)
-            elif line.startswith("- "):
-                node.facts.append(Fact(node, i, line))
+            elif line.startswith("## ") or line.startswith("- "):
+                break
             elif line.strip() and node.title is not None:
                 node.summary.append(line.strip())
+        self._load_facts(node, path)
         self.nodes[node_id] = node
+
+    def _load_facts(self, node, path):
+        """Facts are the `- ` lines above the file's first `## ` heading; the rest is free text."""
+        in_notes = False
+        with open(path, encoding="utf-8") as fh:
+            for i, line in enumerate(fh.read().split("\n"), 1):
+                if line.startswith("## "):
+                    in_notes = True
+                elif in_notes:
+                    node.notes.append(line)
+                elif line.startswith("- "):
+                    node.facts.append(Fact(node, i, line, path))
 
     def problem(self, level, where, line_no, msg):
         self.problems.append((level, where, line_no, msg))
@@ -231,16 +340,14 @@ class Store:
         # Relationships that only exist as a `<-` line still count.
         for node in self.nodes.values():
             for f in node.facts:
-                if f.kind == "edge" and f.arrow == "<-" and not self._has_forward(f.target, f.rel, node.id, f):
+                if f.kind == "edge" and f.arrow == "<-" and not self._has_forward(f.target, f.rel, node.id):
                     if include_ended or f.current:
                         yield f.target, f.rel, node.id, f
 
-    def _has_forward(self, src, rel, dst, back):
+    def _has_forward(self, src, rel, dst):
         src_node = self.nodes.get(src)
-        if not src_node:
-            return False
-        return any(f.kind == "edge" and f.arrow == "->" and f.rel == rel and f.target == dst
-                   for f in src_node.facts)
+        return bool(src_node) and any(f.kind == "edge" and f.arrow == "->" and f.rel == rel and f.target == dst
+                                      for f in src_node.facts)
 
     def out(self, node_id, rel=None, current=True):
         return [(r, d, f) for s, r, d, f in self.edges(not current) if s == node_id and (rel is None or r == rel)]
@@ -250,44 +357,48 @@ class Store:
 
     # ---------- checks ----------
     def check(self, mirrored=True):
-        rel_path = lambda n: os.path.relpath(n.path, self.root)
+        """The rules in SPEC.md, "Rules a valid store follows". Musts are errors, shoulds are warnings."""
+        rel_path = lambda p: os.path.relpath(p, self.root)
         forward = defaultdict(list)   # (src, dst) -> facts with ->
         backward = defaultdict(list)  # (src, dst) -> facts with <-
-        aliases = defaultdict(list)
+        names = defaultdict(list)
+        folded = defaultdict(list)
         for node in self.nodes.values():
-            where = rel_path(node)
+            where = rel_path(node.path)
+            folded[node.id.casefold()].append(node.id)
             if node.title is None:
                 self.problem("error", where, 1, "no '# Title' line")
             if self.types and node.type_folder not in self.types:
-                self.problem("warning", where, 1, "folder '%s/' is not listed under Types in README.md" % node.type_folder)
-            if node.id not in self.index:
-                self.problem("warning", where, 1, "not listed in the index")
-            if node.line_count > 80:
+                self.problem("error", where, 1, "folder '%s/' is not declared in README.md" % node.type_folder)
+            if node.id not in self.index and not node.merged_into():
+                self.problem("error", where, 1, "not listed in the index")
+            if node.id != node.id.lower():
+                self.problem("warning", where, 1, "key has upper-case letters")
+            if node.line_count > THING_LINES:
                 self.problem("warning", where, 1, "file has %d lines; consider splitting it" % node.line_count)
             for f in node.facts:
-                for key in ("from", "until"):
-                    if key in f.details and not DATE_RE.match(str(f.details[key])):
-                        self.problem("error", where, f.line_no, "'%s %s' is not a date like 2024-06-30" % (key, f.details[key]))
-                if f.ended and "until" not in f.details and not f.wrong:
-                    self.problem("warning", where, f.line_no, "struck-out fact has no 'until' date or 'wrong' note")
-                if f.kind == "prop" and f.key == "aka" and f.current:
-                    for a in f.value.split(","):
-                        aliases[a.strip().lower()].append(node.id)
-                if f.kind != "edge":
+                where = rel_path(f.path)
+                self._check_dates(f, where)
+                if f.kind == "name":
+                    names[f.value.casefold()].append(node.id)
+                for link in ANY_LINK_RE.finditer(f.text):
+                    target = nfc(link.group("target").strip())
+                    if target not in self.files:
+                        self.problem("error", where, f.line_no, "link [[%s]] has no file %s.md" % (target, target))
+                    elif link.group("target").strip() != target:
+                        self.problem("warning", where, f.line_no, "link is not in Unicode composed form (NFC)")
+                if f.kind != "edge" or f.target not in self.nodes:
                     continue
                 if self.rels and f.rel not in self.rels:
-                    self.problem("warning", where, f.line_no, "relationship '%s' is not listed in README.md" % f.rel)
-                if f.target not in self.nodes:
-                    self.problem("error", where, f.line_no, "link [[%s]] has no file %s.md" % (f.target, f.target))
-                    continue
+                    self.problem("error", where, f.line_no, "relationship '%s' is not declared in README.md" % f.rel)
                 if f.rel in self.rel_ends and f.arrow == "->":
                     srcs, dsts = self.rel_ends[f.rel]
                     tgt_folder = f.target.split("/")[0]
-                    if srcs and node.type_folder not in srcs:
-                        self.problem("warning", where, f.line_no, "'%s' should start from %s, not %s"
+                    if node.type_folder not in srcs:
+                        self.problem("error", where, f.line_no, "'%s' should start from %s, not %s"
                                      % (f.rel, " or ".join(sorted(srcs)), node.type_folder))
-                    if dsts and tgt_folder not in dsts:
-                        self.problem("warning", where, f.line_no, "'%s' should point to %s, not %s"
+                    if tgt_folder not in dsts:
+                        self.problem("error", where, f.line_no, "'%s' should point to %s, not %s"
                                      % (f.rel, " or ".join(sorted(dsts)), tgt_folder))
                 if f.arrow == "->":
                     forward[(node.id, f.target)].append(f)
@@ -301,21 +412,41 @@ class Store:
             for f in facts:
                 if not any(b.rel == f.rel and b.mirror_key() == f.mirror_key() for b in backward.get((src, dst), [])):
                     other = [b for b in backward.get((src, dst), []) if b.rel == f.rel]
-                    msg = ("line differs from its mirror in %s.md line %d" % (dst, other[0].line_no)) if other else \
-                          ("missing mirror line in %s.md: '- %s <- [[%s]]'" % (dst, f.rel, src))
-                    self.problem("error", rel_path(f.node), f.line_no, msg)
+                    msg = ("line differs from its mirror in %s line %d" % (rel_path(other[0].path), other[0].line_no)) \
+                        if other else ("missing mirror line in %s.md: '- %s <- [[%s]]'" % (dst, f.rel, src))
+                    self.problem("error", rel_path(f.path), f.line_no, msg)
         for (src, dst), facts in backward.items():
             for b in facts:
                 if not any(f.rel == b.rel for f in forward.get((src, dst), [])):
-                    self.problem("error", rel_path(b.node), b.line_no,
+                    self.problem("error", rel_path(b.path), b.line_no,
                                  "missing mirror line in %s.md: '- %s -> [[%s]]'" % (src, b.rel, dst))
         for target, (where, line_no, _) in self.index.items():
             if target not in self.nodes:
                 self.problem("error", where, line_no, "index lists [[%s]] but there is no file %s.md" % (target, target))
-        for alias, ids in aliases.items():
-            if len(ids) > 1:
-                self.problem("warning", "", 0, "alias '%s' is used by %s" % (alias, ", ".join(sorted(ids))))
+        for keys in folded.values():
+            if len(keys) > 1:
+                self.problem("error", "", 0, "keys differ only in case: %s" % ", ".join(sorted(keys)))
+        for name, ids in names.items():
+            if len(set(ids)) > 1:
+                self.problem("warning", "", 0, "other name '%s' is used by %s" % (name, ", ".join(sorted(set(ids)))))
         return self.problems
+
+    def _check_dates(self, f, where):
+        d = f.details
+        for bad in f.bad_dates:
+            self.problem("error", where, f.line_no, "'%s' is not a date like 2024-06-30" % bad)
+        if f.bad_dates:
+            return
+        if d.get("from") and d.get("until") and first_day(d["from"]) > last_day(d["until"]):
+            self.problem("error", where, f.line_no, "starts after it ends")
+        if f.wrong and not f.ended:
+            self.problem("error", where, f.line_no, "a fact marked ! must be struck out")
+        if d.get("end_unknown") and not f.ended:
+            self.problem("error", where, f.line_no, "a fact with an unknown end (date/) must be struck out")
+        if d.get("open") and f.ended:
+            self.problem("error", where, f.line_no, "a struck-out fact cannot have an open end (/..)")
+        if d.get("until") and not d.get("on") and not f.ended and last_day(d["until"]) < self.today:
+            self.problem("warning", where, f.line_no, "end date has passed but the fact is not struck out")
 
     # ---------- repair ----------
     def fix(self, mirrored=True):
@@ -334,7 +465,8 @@ class Store:
                 append_fact(other.path, line)
                 other.facts.append(Fact(other, -1, line))
                 changes.append("%s.md: %s" % (other.id, line))
-        for n in sorted((n for n in self.nodes.values() if n.id not in self.index), key=lambda n: n.id):
+        for n in sorted((n for n in self.nodes.values() if n.id not in self.index and not n.merged_into()),
+                        key=lambda n: n.id):
             path, line = self._add_to_index(n)
             changes.append("%s: %s" % (os.path.relpath(path, self.root), line))
         return changes
@@ -344,41 +476,35 @@ class Store:
 
         - Small store: under the `### <folder>` heading in README.md, added if missing.
         - Index split by type: in `<folder>/index.md`, created (with a line in README.md) if missing.
-        - Index split by letter: in `<folder>/index-<letter>.md`, created (with a line in
-          `<folder>/index.md`) if missing. Other names also go under `## Other names` there.
+        - Index split into parts: in the part whose first key comes at or before this key.
+          Other names also go in `<folder>/index.md`.
         Returns the file changed and the line added."""
         folder, name = node.id.split("/", 1)
         title = node.title or node.id
-        aka = node.props("aka")
-        line = "- [[%s]] %s" % (node.id, title)
-        if aka:
-            line += " (aka %s)" % ", ".join(aka)
+        others = node.other_names()
+        line = "- [[%s]] %s%s" % (node.id, title, "".join(" = " + n for n in others))
         if node.summary:
-            line += " — " + node.summary[0]
+            line += ": " + node.summary[0]
         readme = os.path.join(self.root, "README.md")
         type_index = os.path.join(self.root, folder, "index.md")
-        letter_index = os.path.join(self.root, folder, "index-%s.md" % name[0])
-        by_letter = any(f.startswith("index-") for f in os.listdir(os.path.join(self.root, folder)))
-        if by_letter:
-            if not os.path.exists(letter_index):
-                new_index_file(letter_index, folder)
-                insert_sorted(type_index, "- `%s/index-%s.md`: things whose file name starts with %s"
-                              % (folder, name[0], name[0]), "%s/index-%s.md" % (folder, name[0]),
-                              POINTER_RE, section="Files")
-            if aka and has_section(type_index, "Other names"):
-                insert_sorted(type_index, "- %s: [[%s]] %s" % (", ".join(aka), node.id, title), node.id,
-                              OTHER_NAME_RE, section="Other names")
-            target = letter_index
+        parts = [f for f in os.listdir(os.path.join(self.root, folder)) if f.startswith("index-") and f.endswith(".md")]
+        if parts and os.path.exists(type_index):
+            with open(type_index, encoding="utf-8") as fh:
+                listed = [m for m in (PART_RE.match(l.rstrip("\n")) for l in fh) if m]
+            before = [m for m in listed if nfc(m.group("target")) <= name]
+            chosen = (before[-1] if before else listed[0]).group("file") if listed else folder + "/" + sorted(parts)[0]
+            for other in others:
+                insert_sorted(type_index, "- %s = [[%s]]" % (other, node.id), node.id, OTHER_NAME_RE)
+            target = os.path.join(self.root, chosen)
         elif os.path.exists(type_index):
             target = type_index
         elif self.index_files:  # other types keep their index in their own folder, so this one does too
             new_index_file(type_index, folder)
-            insert_sorted(readme, "- `%s/index.md`: %s" % (folder, folder), "%s/index.md" % folder,
-                          POINTER_RE, section="Index")
+            insert_sorted(readme, "- `%s/index.md`" % folder, "%s/index.md" % folder, POINTER_RE)
             self.index_files.append(type_index)
             target = type_index
         else:
-            insert_sorted(readme, line, node.id, INDEX_RE, section="Index", sub="### " + folder)
+            insert_sorted(readme, line, node.id, INDEX_RE, sub="### " + folder)
             return readme, line
         insert_sorted(target, line, node.id, INDEX_RE)
         return target, line
@@ -390,15 +516,7 @@ def mirror_line(f, this_id):
     if f.ended:
         body = "~~%s~~" % body
     if f.details:
-        parts = []
-        for k, v in f.details.items():
-            if k in ("from", "until"):
-                parts.append("%s %s" % (k, v))
-            elif v is True:
-                parts.append(k)
-            else:
-                parts.append("%s: %s" % (k, v))
-        body += " (%s)" % ", ".join(parts)
+        body += " (%s)" % render_details(f.details)
     return "- " + body
 
 
@@ -423,65 +541,53 @@ def append_fact(path, line):
 
 def new_index_file(path, folder):
     with open(path, "w", encoding="utf-8") as fh:
-        fh.write("# %s index\n\nEvery thing in `%s/`, one per line: link, name, other names and summary.\n"
-                 % (folder, folder))
+        fh.write("# %s\n\nEvery thing in `%s/`, one per line: link, name, other names and summary.\n" % (folder, folder))
 
 
-def has_section(path, section):
-    with open(path, encoding="utf-8") as fh:
-        return any(l.strip().lower() == "## " + section.lower() for l in fh)
-
-
-def insert_sorted(path, line, key, pattern, section=None, sub=None):
+def insert_sorted(path, line, key, pattern, sub=None):
     """Insert a line among the lines that match `pattern`, in the order of their `target` group.
     If those lines are not in order, add it after the last of them.
 
-    With `section`, only inside that `## ` section (the whole file if it has no such section).
-    With `sub`, only under that `### ` heading inside it, which is added at the end if missing."""
+    With `sub`, only under that `### ` heading, which is added at the end of the file if missing."""
     with open(path, encoding="utf-8") as fh:
         lines = fh.read().rstrip("\n").split("\n")
     start, end = 0, len(lines)
-    if section:
-        head = next((i for i, l in enumerate(lines) if l.strip().lower() == "## " + section.lower()), None)
-        if head is not None:
-            start = head + 1
-            end = next((i for i in range(start, len(lines)) if lines[i].startswith("## ")), len(lines))
     if sub:
-        head = next((i for i in range(start, end) if lines[i].strip() == sub), None)
+        head = next((i for i, l in enumerate(lines) if l.strip() == sub), None)
         if head is None:
-            while end > start and not lines[end - 1].strip():
-                end -= 1
-            lines[end:end] = ["", sub, "", line]
-        else:
-            start = head + 1
-            end = next((i for i in range(start, end) if lines[i].startswith("#")), end)
-    if not sub or head is not None:
-        entries = [(i, m.group("target")) for i in range(start, end) for m in [pattern.match(lines[i])] if m]
-        in_order = [t for _, t in entries] == sorted(t for _, t in entries)
-        later = [i for i, target in entries if target > key] if in_order else []
-        if later:
-            at = later[0]
-        elif entries:
-            at = entries[-1][0] + 1
-        else:  # first entry: after the last text in the block, with a blank line before it
-            at = end
-            while at > start and not lines[at - 1].strip():
-                at -= 1
-            if at > 0 and lines[at - 1].strip():
-                lines.insert(at, "")
-                at += 1
-        lines.insert(at, line)
+            lines += ["", sub, "", line]
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write("\n".join(lines) + "\n")
+            return
+        start = head + 1
+        end = next((i for i in range(start, end) if lines[i].startswith("#")), end)
+    entries = [(i, nfc(m.group("target"))) for i in range(start, end) for m in [pattern.match(lines[i])] if m]
+    in_order = [t for _, t in entries] == sorted(t for _, t in entries)
+    later = [i for i, target in entries if target > key] if in_order else []
+    if later:
+        at = later[0]
+    elif entries:
+        at = entries[-1][0] + 1
+    else:  # first entry: after the last text in the block, with a blank line before it
+        at = end
+        while at > start and not lines[at - 1].strip():
+            at -= 1
+        if at > 0 and lines[at - 1].strip():
+            lines.insert(at, "")
+            at += 1
+    lines.insert(at, line)
     with open(path, "w", encoding="utf-8") as fh:
         fh.write("\n".join(lines) + "\n")
 
 
 def main(argv):
     mirrored = "--write-once" not in argv
-    argv = [a for a in argv if a != "--write-once"]
+    today = next((a.split("=", 1)[1] for a in argv if a.startswith("--today=")), None)
+    argv = [a for a in argv if not a.startswith("--")]
     if len(argv) < 3 or argv[1] not in ("check", "stats", "show", "fix"):
         print(__doc__.strip())
         return 2
-    store = Store(argv[2])
+    store = Store(argv[2], today)
     cmd = argv[1]
     if cmd == "check":
         problems = store.check(mirrored)
@@ -503,15 +609,15 @@ def main(argv):
             print("  %-14s %d" % (rel, n))
         return 0
     if cmd == "show":
-        node = store.nodes.get(argv[3])
+        node = store.nodes.get(nfc(argv[3]))
         if not node:
             print("no such thing: %s" % argv[3])
             return 1
         print("# %s  (%s)" % (node.title, node.id))
         for r, d, f in store.out(node.id, current=False):
-            print("  %s%s -> %s %s" % ("(ended) " if f.ended else "", r, d, f.details or ""))
+            print("  %s%s -> %s %s" % ("(ended) " if f.ended else "", r, d, render_details(f.details)))
         for r, s, f in store.into(node.id, current=False):
-            print("  %s%s <- %s %s" % ("(ended) " if f.ended else "", r, s, f.details or ""))
+            print("  %s%s <- %s %s" % ("(ended) " if f.ended else "", r, s, render_details(f.details)))
         return 0
     if cmd == "fix":
         for c in store.fix(mirrored):

@@ -16,7 +16,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "..", "tools"))
 import graphmd  # noqa: E402
-from build import ENTRY, FORMATS, build  # noqa: E402
+from build import ENTRY, FORMATS, build, key, world_id  # noqa: E402
 from questions import answer_key  # noqa: E402
 from world import E, N, RELS, TYPES  # noqa: E402
 
@@ -46,10 +46,10 @@ def round_trip(gm_root):
     problems = store.check()
     got = set()
     for src, rel, dst, f in store.edges():
-        got.add((src, rel, dst, f.details.get("from"), f.details.get("until")))
+        got.add((world_id(src), rel, world_id(dst), f.details.get("from"), f.details.get("until")))
     want = set(E)
     props_ok = all(
-        sorted((f.key, f.value) for f in store.nodes[nid].facts if f.kind == "prop" and f.key != "aka")
+        sorted((f.key, f.value) for f in store.nodes[key(nid)].facts if f.kind == "prop")
         == sorted((p[0], p[1]) for p in N[nid]["props"])
         for nid in N
     )
@@ -73,7 +73,7 @@ def read_cost(paths):
                 sizes[(fmt, os.path.relpath(full, root))] = file_tokens(full)
 
     def node_file(fmt, nid):
-        return nid + ".md" if fmt in ("gm", "gm1") else N[nid]["title"] + ".md"
+        return key(nid) + ".md" if fmt in ("gm", "gm1") else N[nid]["title"] + ".md"
 
     def all_files(fmt):
         return [k[1] for k in sizes if k[0] == fmt and k[1] != ENTRY[fmt]]

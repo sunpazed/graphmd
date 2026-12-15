@@ -14,7 +14,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "..", "tools"))
 import graphmd  # noqa: E402
-from world import E  # noqa: E402
+from build import key as world_key  # noqa: E402
+from world import E, N  # noqa: E402
+
+
+def key(nid):
+    """Store key for a world id; things the updates add keep their id."""
+    return world_key(nid) if nid in N else nid
 
 P, T, S, D, I, C = "people/", "teams/", "services/", "datastores/", "incidents/", "customers/"
 
@@ -57,6 +63,7 @@ def main(root):
     score = 0
     print("Expected changes (%s store)" % ("mirrored" if mirrored else "write-once"))
     for label, src, rel, dst, state, dates in EXPECTED:
+        src, dst = key(src), key(dst)
         found = facts.get((src, rel, dst), [])
         ok = [f for f in found if state_of(f) == state]
         note = ""
@@ -91,9 +98,10 @@ def main(root):
         score += has
 
     # Anything else that changed: facts in the world that disappeared or changed state.
-    touched = {(e[1], e[2], e[3]) for e in EXPECTED}
+    touched = {(key(e[1]), e[2], key(e[3])) for e in EXPECTED}
     lost = []
     for src, rel, dst, frm, until in E:
+        src, dst = key(src), key(dst)
         if (src, rel, dst) in touched:
             continue
         found = facts.get((src, rel, dst), [])

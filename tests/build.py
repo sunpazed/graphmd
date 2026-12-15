@@ -13,8 +13,10 @@ Formats:
 
 import json
 import os
+import re
 import shutil
 import sys
+import unicodedata
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import world  # noqa: E402
@@ -39,54 +41,92 @@ def sorted_edges(edges):
 
 # ---------------------------------------------------------------- graphmd
 
-GM_HEAD = """# Larkspur memory
+VERSION = "0.4"        # 0.1 = round 1; 0.2 properties per type; 0.3 seed rules, smaller split index; 0.4 = SPEC.md
+SPLIT_INDEX = False    # True: one index file per type, split into numbered parts when long
+SPLIT_AT = 100         # index lines per file before a type's index is split into parts
+KEY_STYLE = "A"        # A: letters as written; B: accents removed from Latin letters; C: all Latin letters
+SEED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "seed", "README.md")
+INTRO = ("# Larkspur memory\n\nWhat our assistant knows about Larkspur Freight's engineering work: people, teams, "
+         "services, data stores, vendors, customers, projects, incidents and decisions.\n\n")
 
-What our assistant knows about Larkspur Freight's engineering work: people, teams, services, data stores, vendors, customers, projects, incidents and decisions.
+LATIN_EXTRA = {"ø": "o", "ß": "ss", "ł": "l", "đ": "d", "æ": "ae", "œ": "oe", "þ": "th", "ı": "i"}
 
-## How to read this store
 
-- Each thing has one file. The folder is its type and the file name is its id: `people/alice-chen.md`.
-- `[[people/alice-chen]]` is a link to that file. Add `.md` to get the file name.
-- In a thing's file, each line that starts with `- ` is one fact about that thing.
-  - `- role: staff engineer` is a property.
-  - `- member_of -> [[teams/payments]]` is a relationship from this thing to another thing.
-{incoming_rule}- Brackets at the end of a line give details: `(from 2023-06-01, until 2024-09-30)` are the first and last days the fact was true.
-- A fact that is no longer true is struck out, like `- ~~member_of -> [[teams/routing]]~~ (from 2021-03-01, until 2023-05-31)`. Facts are never deleted.
-- Text under `## Notes` is free text.
+def fold_latin(text):
+    """Remove accents from Latin letters only; letters of other scripts are kept as they are."""
+    out = []
+    for ch in text:
+        if ch in LATIN_EXTRA:
+            out.append(LATIN_EXTRA[ch])
+        elif "LATIN" in unicodedata.name(ch, ""):
+            out.append("".join(c for c in unicodedata.normalize("NFKD", ch) if not unicodedata.combining(c)))
+        else:
+            out.append(ch)
+    return "".join(out)
 
-## How to change this store
 
-1. Write one fact per line.
-{add_rule}3. When a fact stops being true, strike it out and add `until` with the last day it was true{both}. Then add the new fact.
-4. If a fact was never true, strike it out and add `wrong: <reason>` in the brackets.
-5. To add a thing, create its file with a `# Name` line and a one-line summary, then add it to the index below.
-6. Use only the relationship names listed below. Dates are YYYY-MM-DD.
-"""
+def make_key(name, style="A"):
+    """The key rule in SPEC.md: lower case, spaces to '-', no '.' or characters some systems forbid."""
+    k = unicodedata.normalize("NFC", name).lower()
+    k = re.sub(r'[./\\:*?"<>|,()\']', "", k)
+    k = re.sub(r"\s+", "-", k.strip())
+    return fold_latin(k) if style in ("B", "C") else k
 
-GM_INCOMING = """  - `- member_of <- [[people/alice-chen]]` is a relationship from another thing to this thing. In `teams/payments.md` it means "Alice Chen is a member of the Payments team".
-- Every relationship is written in both files, with `->` in one and `<-` in the other. So a thing's file lists all its relationships, in both directions.
-"""
-GM1_INCOMING = """- Each relationship is written once, in the file of the thing it starts from. To find what links to a thing, search the store for its link, such as `[[teams/payments]]`.
-"""
-GM_ADD = """2. To add a relationship, add the `->` line to the file of the thing it starts from, and the matching `<-` line to the other thing's file. Both lines have the same name, brackets and strike-out; only the arrow and the link differ.
-"""
-GM1_ADD = """2. To add a relationship, add a `->` line to the file of the thing it starts from.
-"""
+
+_KEYS = {}
+
+
+def key(nid):
+    """The store key for a world id. World ids are ASCII; a key made from the title replaces the id
+    when the id was made from the title (so 'Tomás Herrera' gives 'people/tomás-herrera' in style A)."""
+    if nid not in _KEYS:
+        folder, slug = nid.split("/", 1)
+        n = N[nid]
+        if KEY_STYLE == "C" and n.get("latin"):
+            k = n["latin"]
+        elif n.get("key"):
+            k = n["key"] if KEY_STYLE == "A" else make_key(n["key"], KEY_STYLE)
+        elif fold_latin(make_key(n["title"])) == slug or n.get("from_title"):
+            k = make_key(n["title"], "B" if KEY_STYLE == "C" else KEY_STYLE)
+        else:
+            k = slug
+        _KEYS[nid] = folder + "/" + k
+    return _KEYS[nid]
+
+
+def world_id(k):
+    """The world id for a store key (the inverse of key())."""
+    for nid in N:
+        if key(nid) == k:
+            return nid
+    return k
+
+
+def use_world(module, intro):
+    """Render another world with the same functions (used by the key test)."""
+    global N, E, RELS, TYPES, REL_ORDER, INTRO, world
+    world = module
+    N, E, RELS, TYPES, INTRO = module.N, module.E, module.RELS, module.TYPES, intro
+    REL_ORDER = list(RELS)
+    _KEYS.clear()
 
 
 def details(frm, until, extra=None):
     parts = []
-    if frm:
-        parts.append("from " + frm)
-    if until:
-        parts.append("until " + until)
+    if frm and until:
+        parts.append("%s/%s" % (frm, until))
+    elif frm:
+        parts.append("%s/.." % frm)
+    elif until:
+        parts.append("/%s" % until)
     for k, v in (extra or {}).items():
-        parts.append("%s: %s" % (k, v))
+        if k not in ("from", "until"):
+            parts.append("%s: %s" % (k, v))
     return " (%s)" % ", ".join(parts) if parts else ""
 
 
 def edge_line(rel, arrow, other, frm, until):
-    body = "%s %s [[%s]]" % (rel, arrow, other)
+    body = "%s %s [[%s]]" % (rel, arrow, key(other))
     if until:
         body = "~~%s~~" % body
     return "- " + body + details(frm, until)
@@ -95,11 +135,11 @@ def edge_line(rel, arrow, other, frm, until):
 def gm_node(nid, mirrored):
     n = N[nid]
     lines = ["# " + n["title"], n["summary"], ""]
-    if n["aka"]:
-        lines.append("- aka: " + ", ".join(n["aka"]))
+    for a in n["aka"]:
+        lines.append("- aka = " + a)
     for p in n["props"]:
         extra = p[2] if len(p) > 2 else {}
-        lines.append("- %s: %s%s" % (p[0], p[1], details(extra.get("from"), extra.get("until"))))
+        lines.append("- %s: %s%s" % (p[0], p[1], details(extra.get("from"), extra.get("until"), extra)))
     for src, rel, dst, frm, until in sorted_edges([e for e in E if e[0] == nid]):
         lines.append(edge_line(rel, "->", dst, frm, until))
     if mirrored:
@@ -115,99 +155,102 @@ def gm_node(nid, mirrored):
 
 def gm_index_line(nid):
     n = N[nid]
-    aka = " (aka %s)" % ", ".join(n["aka"]) if n["aka"] else ""
-    return "- [[%s]] %s%s — %s" % (nid, n["title"], aka, n["summary"])
+    return "- [[%s]] %s%s: %s" % (key(nid), n["title"], "".join(" = " + a for a in n["aka"]), n["summary"])
 
 
-VERSION = "0.3"        # 0.1 = round 1; 0.2 adds properties per type; 0.3 uses the seed's rules and a smaller split index
-SPLIT_INDEX = False    # True: one index file per type, split by first letter when long
-SPLIT_AT = 100         # entries per index file before splitting by letter (300 in 0.2)
-SEED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "seed", "README.md")
+GM1_CHANGES = [  # the seed's rules, changed for a store that writes each relationship once
+    ("- Every relationship is written in both files, with `->` in one and `<-` in the other.\n",
+     "- Each relationship is written once, in the file of the thing it starts from. To find what links to a thing, "
+     "search the store for its link, such as `[[teams/design]]`.\n"),
+    ("  - `- member_of <- [[people/ada-park]]` is a relationship from another thing to this thing. In `teams/design.md` "
+     "it means \"Ada Park is a member of the design team\".\n", ""),
+    ("2. To add a relationship, add the `->` line to the file of the thing it starts from, and the matching `<-` line to "
+     "the other file. The two lines are the same except for the arrow and the link.",
+     "2. To add a relationship, add a `->` line to the file of the thing it starts from."),
+    (", in both files. Then add the new fact.", ". Then add the new fact."),
+    ("in its brackets, in both files.", "in its brackets."),
+]
 
 
-def seed_rules():
+def seed_rules(mirrored=True):
     """The reading and writing rules, copied from seed/README.md."""
     with open(SEED, encoding="utf-8") as fh:
         text = fh.read()
-    start = text.index("## How to read this store")
-    return text[start:text.index("## Types")]
+    rules = text[text.index("## How to read this store"):text.index("## Types")]
+    if not mirrored:
+        for a, b in GM1_CHANGES:
+            assert a in rules, a
+            rules = rules.replace(a, b)
+    return rules
 
 
 def type_properties(folder):
-    """'language, customer_facing (yes or no)' from the properties used by this type."""
+    """'`language`, `customer_facing` (no or yes)' from the properties used by this type."""
     values = {}
     for nid, n in N.items():
         if nid.startswith(folder + "/"):
             for p in n["props"]:
                 values.setdefault(p[0], set()).add(p[1])
     parts = []
-    for key, vals in values.items():
-        if len(vals) <= 3 and key not in ("location", "role", "started", "date", "finished", "customer_since"):
-            parts.append("%s (%s)" % (key, " or ".join(sorted(vals))))
+    for k, vals in values.items():
+        if len(vals) <= 3 and k not in ("location", "role", "started", "date", "finished", "customer_since", "born"):
+            parts.append("`%s` (%s)" % (k, " or ".join(sorted(vals))))
         else:
-            parts.append(key)
+            parts.append("`%s`" % k)
     return ", ".join(parts)
 
 
-LARKSPUR_INTRO = ("# Larkspur memory\n\nWhat our assistant knows about Larkspur Freight's engineering work: people, teams, "
-                  "services, data stores, vendors, customers, projects, incidents and decisions.\n\n")
+def type_folders(text):
+    """'service, data store or vendor' -> '`services/` `datastores/` `vendors/`'."""
+    by_name = {tname: folder for folder, (tname, _) in TYPES.items()}
+    words = [w.strip() for w in re.split(r",|\bor\b", text) if w.strip()]
+    return " ".join("`%s/`" % by_name[w] for w in words)
 
 
 def gm_readme(mirrored):
-    if mirrored and VERSION >= "0.3":
-        head = LARKSPUR_INTRO + seed_rules()
-    else:
-        head = GM_HEAD.format(
-            incoming_rule=GM_INCOMING if mirrored else GM1_INCOMING,
-            add_rule=GM_ADD if mirrored else GM1_ADD,
-            both=", in both files" if mirrored else "",
-        )
-    out = [head, "## Types", ""]
+    out = [INTRO + seed_rules(mirrored), "## Types", ""]
     for folder, (tname, desc) in TYPES.items():
-        props = type_properties(folder) if VERSION >= "0.2" else ""
-        out.append("- `%s/` %s: %s.%s" % (folder, tname, desc, " Properties: %s." % props if props else ""))
+        props = type_properties(folder)
+        out.append("- `%s/`: %s.%s" % (folder, desc, " Properties: %s." % props if props else ""))
     out += ["", "## Relationships", ""]
     for rel, (frm, to, meaning) in RELS.items():
-        out.append("- `%s` %s -> %s: %s" % (rel, frm, to, meaning))
+        out.append("- `%s` %s -> %s: %s." % (rel, type_folders(frm), type_folders(to), meaning))
     out += ["", "## Index", ""]
     if SPLIT_INDEX:
-        out.append("The index is split by type. Open the file listed for the type you need. "
-                   "Each type's index lists every thing's name and other names.")
+        out.append("The index is split by type. Open the file listed for the type you need.")
         out.append("")
         for folder in TYPES:
-            ids = [nid for nid in N if nid.startswith(folder + "/")]
-            out.append("- `%s/index.md`: %d %s" % (folder, len(ids), folder))
+            out.append("- `%s/index.md`" % folder)
         return "\n".join(out).rstrip("\n") + "\n"
+    out.append("One line per thing, under a heading for its type: link, name, other names after `=`, and summary.")
+    out.append("")
     for folder in TYPES:
-        ids = [nid for nid in N if nid.startswith(folder + "/")]
-        out.append("### %s (%d)" % (folder, len(ids)))
-        out += [gm_index_line(nid) for nid in ids]
+        out.append("### %s" % folder)
+        out.append("")
+        out += [gm_index_line(nid) for nid in sorted((x for x in N if x.startswith(folder + "/")), key=key)]
         out.append("")
     return "\n".join(out).rstrip("\n") + "\n"
 
 
 def write_split_index(root, folder):
-    ids = sorted(nid for nid in N if nid.startswith(folder + "/"))
-    head = "# %s index\n\nEvery thing in `%s/`, one per line: link, name, other names and summary.\n\n" % (folder, folder)
+    ids = sorted((nid for nid in N if nid.startswith(folder + "/")), key=key)
+    head = "# %s\n\nEvery thing in `%s/`, one per line: link, name, other names and summary.\n\n" % (folder, folder)
     if len(ids) <= SPLIT_AT:
         with open(os.path.join(root, folder, "index.md"), "w", encoding="utf-8") as fh:
             fh.write(head + "\n".join(gm_index_line(n) for n in ids) + "\n")
         return
-    groups = {}
-    for nid in ids:
-        groups.setdefault(nid.split("/")[1][0], []).append(nid)
-    lines = ["# %s index" % folder, "",
-             "%d things, split by the first letter of their file name. Open the file for the letter you need." % len(ids), ""]
-    named = [nid for nid in ids if N[nid]["aka"]]
-    if named and VERSION >= "0.3":
-        lines += ["## Other names", ""]
-        lines += ["- %s: [[%s]] %s" % (", ".join(N[nid]["aka"]), nid, N[nid]["title"]) for nid in named]
-        lines += ["", "## Files", ""]
-    for letter, members in sorted(groups.items()):
-        lines.append("- `%s/index-%s.md`: %d things, %s to %s" % (folder, letter, len(members),
-                                                                   members[0].split("/")[1], members[-1].split("/")[1]))
-        with open(os.path.join(root, folder, "index-%s.md" % letter), "w", encoding="utf-8") as fh:
+    lines = ["# %s" % folder, "",
+             "The index of `%s/` is split into parts by key. A part holds every key from its first key "
+             "up to the next part's first key." % folder, ""]
+    for i in range(0, len(ids), SPLIT_AT):
+        part, members = i // SPLIT_AT + 1, ids[i:i + SPLIT_AT]
+        lines.append("- `%s/index-%d.md` %s" % (folder, part, key(members[0]).split("/", 1)[1]))
+        with open(os.path.join(root, folder, "index-%d.md" % part), "w", encoding="utf-8") as fh:
             fh.write(head + "\n".join(gm_index_line(n) for n in members) + "\n")
+    named = [nid for nid in ids if N[nid]["aka"]]
+    if named:
+        lines += ["", "Other names, with the thing each one belongs to:", ""]
+        lines += ["- %s = [[%s]]" % (a, key(nid)) for nid in named for a in N[nid]["aka"]]
     with open(os.path.join(root, folder, "index.md"), "w", encoding="utf-8") as fh:
         fh.write("\n".join(lines) + "\n")
 
@@ -218,7 +261,7 @@ def write_gm(root, mirrored=True):
     with open(os.path.join(root, "README.md"), "w", encoding="utf-8") as fh:
         fh.write(gm_readme(mirrored))
     for nid in N:
-        with open(os.path.join(root, nid + ".md"), "w", encoding="utf-8") as fh:
+        with open(os.path.join(root, key(nid) + ".md"), "w", encoding="utf-8") as fh:
             fh.write(gm_node(nid, mirrored))
     if SPLIT_INDEX:
         for folder in TYPES:
@@ -341,6 +384,7 @@ ENTRY = {"gm": "README.md", "gm1": "README.md", "jsonl": "memory.jsonl", "prose"
 
 def build(out_dir, formats=FORMATS):
     world.check_world()
+    _KEYS.clear()
     for fmt in formats:
         root = os.path.join(out_dir, fmt)
         if os.path.exists(root):
