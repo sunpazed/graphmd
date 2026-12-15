@@ -382,3 +382,77 @@ Haiku and Sonnet were given three files from Marco's store with no README: `peop
 | M7 Size                    | At most 1.5 times JSON lines                                  | Met: 13,134 tokens against 10,394, or 1.26 times.                                                                                                   |
 
 Limits: most conditions ran once, so single differences are not meaningful. The test worlds are generated and tidier than real memory. Only Claude models were tested, and no people read the files: readability for people is the first principle, and agents only stand in for them.
+
+## Real data: two days of meeting notes (in progress)
+
+Started on 2026-12-15, with the format as of commit `aa89d29`. The aim is to see whether an agent can build a graph from real notes using only SPEC.md, and how well agents can then query it.
+
+The source is 21 meeting summaries from two days (10 and 11 December 2026) of a software company's product and engineering team: standups, planning meetings, one-to-ones and sales and security reviews. Each summary has the attendees, a short summary, decisions, action items, open questions and a longer discussion. The notes are private, so they are not in this repository. They and everything built from them are in folders that git ignores: `examples-meetings/`, `examples-meetings-store/` and `examples-meetings-test/`.
+
+### Building the store
+
+One Opus agent was given SPEC.md, an empty folder and the 21 summaries, with only Read, Edit and Write. It chose its own types and relationship names.
+
+| Measure            | Result                                                                                                   |
+| ------------------ | -------------------------------------------------------------------------------------------------------- |
+| Source             | 21 summaries: 18,938 words, 29,519 tokens                                                                |
+| Store              | 365 files: 353 things, the README and one index file per type                                            |
+| Types              | 11: people, teams, organisations, deals, meetings, decisions, actions, cards, projects, products, events |
+| Relationship names | 20, such as `attended`, `did_not_join`, `decided_by`, `owned_by`, `blocked_by` and `about`               |
+| Relationships      | 889, each written in both files                                                                          |
+| Properties         | 583                                                                                                      |
+| Checker            | 0 errors, 0 warnings                                                                                     |
+| Build              | 395 tool calls (22 reads, 366 writes, 6 edits), 38 minutes, 436,377 agent tokens                         |
+
+Words in the store, against the source:
+
+| Part                                               |      Words | Share of the store |
+| -------------------------------------------------- | ---------: | -----------------: |
+| Free text under `## Notes` and `## Open questions` |     11,331 |                34% |
+| Name and summary lines                             |      7,121 |                21% |
+| Relationships, first copy (`->`)                   |      3,562 |                11% |
+| Relationships, second copy (`<-`)                  |      3,562 |                11% |
+| Properties and other names                         |      3,112 |                 9% |
+| Index files                                        |      3,625 |                11% |
+| README                                             |      1,298 |                 4% |
+| **Store**                                          | **33,611** |                    |
+| Summaries (the source)                             |     18,938 |                    |
+| Transcripts of the same meetings                   |    111,078 |                    |
+
+What this shows so far:
+
+1. **An agent built a valid graph from real meeting notes, using only SPEC.md.** The checker found no broken links, and no relationship missing its second line, among 889 relationships.
+2. **Every action item and every decision became its own file.** That is 100 action items and 36 decisions, 136 of the 353 things. The builder's reason was that each one links a meeting, people and a topic, and the format only has relationships between two things. The spec does not say when something should be a thing rather than a line in another file.
+3. **The store has 1.77 times the words of the summaries and 2.37 times the tokens.** A third of it is free text copied from the discussion. The relationships, both copies, and the properties come to about 10,200 words. Writing each relationship twice costs 11% of the store.
+4. **Building is slow and costly with only basic tools:** 38 minutes and 366 writes for two days of meetings. The agent planned about 1,500 relationship lines and checked both ends of each by hand.
+
+What the builder found unclear:
+
+- An index line is "name: summary", but names can contain ": " (an action such as "Name: review card 123"). It read the summary as the text after the last ": ".
+- A merged thing is reduced to its name line and `same_as`, which drops the summary that line 2 should hold.
+- There is no way to say two names are possibly the same person.
+- A store has no date of its own, so which facts have ended depends on when it is read. It stated the store's "now" in the README.
+- There is no clean way to record a status that changed on a day that is not known.
+
+It also made judgement calls the notes could not settle: which spellings name the same person or customer, and which team a person is in.
+
+### Not done yet
+
+1. **Query test.** A separate Opus agent wrote 12 questions with expected answers from the same summaries:
+   - 2 single facts
+   - 3 that go back from a thing to people
+   - 3 that join meetings
+   - a decision, a count, a "not recorded" answer and a customer deal
+
+   Planned: Opus and Sonnet answer from the store, and Opus from the raw summaries, all with only Read. Compare accuracy and how much each reads.
+2. **A lighter design.** Rebuild with action items and decisions as lines rather than files, and with free text kept short. Compare size, build cost and answers.
+3. **Updates.** Add the meetings of 14 and 15 December to the existing store.
+4. **The spec's open points.** These are from round 3 and from this build:
+   - when something should be a thing
+   - colons in names
+   - merged files and their summary line
+   - "possibly the same as"
+   - the store's own date
+   - planned facts and the template's "true now"
+   - an event's own dates
+   - template rule 5 and the characters removed from keys

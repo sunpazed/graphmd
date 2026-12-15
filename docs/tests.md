@@ -90,6 +90,14 @@ Set B (H1 to H6) is held back for the last round, to check that changes made bet
 - Time taken.
 - The agent's own description of the format, and what confused it.
 
+## Real data
+
+The tests above use generated worlds. The real-data test uses 21 summaries from two days of a product and engineering team's meetings. The notes are private and stay out of this repository, in folders that git ignores.
+
+1. **Build.** An Opus agent gets SPEC.md, an empty folder and the summaries, with only Read, Edit and Write. It chooses its own types and relationship names. Then the checker runs on the store, and its size is compared with the source.
+2. **Answer key.** A separate Opus agent reads the summaries and writes 12 questions with expected answers and sources. The builder never sees them.
+3. **Query** (not run yet). New agents answer the questions with only Read: Opus and Sonnet from the store, and Opus from the raw summaries as a baseline.
+
 ## Limits of these tests
 
 - Most conditions were run once, so small differences between runs are not meaningful. We report counts, not percentages, where the numbers are small.

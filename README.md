@@ -60,22 +60,25 @@ See [docs/results.md](docs/results.md) for the full results. In short:
 
 The tests used Claude models and generated test data, and most conditions ran once. No person has yet read a store to check how readable it is.
 
+**In progress: real data.** An agent built a store of 353 things from two days of real meeting summaries, using only SPEC.md, and the checker found no errors. The store has 1.77 times the words of the summaries. Querying it is the next step. See [docs/results.md](docs/results.md), "Real data".
+
 ## Repository layout
 
-| Path                                     | What it is                                                                |
-| ---------------------------------------- | ------------------------------------------------------------------------- |
-| [docs/goals.md](docs/goals.md)           | The problem, goals, design parameters and targets                         |
-| [docs/prior-art.md](docs/prior-art.md)   | RelateDB, db.md, Basic Memory, IWE, the MCP memory server, Zep and others |
-| [docs/approach.md](docs/approach.md)     | The design and the reasons for each choice                                |
-| [SPEC.md](SPEC.md)                       | The format, exactly: one file, version 0.4                                |
-| [docs/spec-0.1.md](docs/spec-0.1.md)     | Version 0.1 of the format, as tested in round 1                           |
-| [docs/tests.md](docs/tests.md)           | How the design was tested                                                 |
-| [docs/results.md](docs/results.md)       | What the tests showed, round by round, and what changed                   |
-| [seed/README.md](seed/README.md)         | The file a new store starts from                                          |
-| [examples/larkspur/](examples/larkspur/) | An example store: 89 things and 252 relationships at a fictional company  |
-| [tools/graphmd.py](tools/graphmd.py)     | Checker and repair tool (Python standard library only)                    |
-| [tests/](tests/)                         | Test world, format generators, questions, prompts and scoring scripts     |
-| [AGENTS.md](AGENTS.md)                   | Instructions for AI agents working with a store or in this repository     |
+| Path                                     | What it is                                                                                         |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| [docs/goals.md](docs/goals.md)           | The problem, goals, design parameters and targets                                                  |
+| [docs/prior-art.md](docs/prior-art.md)   | RelateDB, db.md, Basic Memory, IWE, the MCP memory server, Zep and others                          |
+| [docs/approach.md](docs/approach.md)     | The design and the reasons for each choice                                                         |
+| [SPEC.md](SPEC.md)                       | The format, exactly: one file, version 0.4                                                         |
+| [docs/spec-0.1.md](docs/spec-0.1.md)     | Version 0.1 of the format, as tested in round 1                                                    |
+| [docs/tests.md](docs/tests.md)           | How the design was tested                                                                          |
+| [docs/results.md](docs/results.md)       | What the tests showed, round by round, and what changed                                            |
+| [seed/README.md](seed/README.md)         | The file a new store starts from                                                                   |
+| [examples/larkspur/](examples/larkspur/) | An example store: 89 things and 252 relationships at a fictional company                           |
+| [tools/graphmd.py](tools/graphmd.py)     | Checker and repair tool (Python standard library only)                                             |
+| [tests/](tests/)                         | Test world, format generators, questions, prompts and scoring scripts                              |
+| [AGENTS.md](AGENTS.md)                   | Instructions for AI agents working with a store or in this repository                              |
+| `examples-meetings*/`                    | Real meeting notes, the store built from them and the test materials. Local only: git ignores them |
 
 ## Using it
 
