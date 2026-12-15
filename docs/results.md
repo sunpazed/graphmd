@@ -309,3 +309,76 @@ After the change, the agent at 901 things opened only two type indexes (services
 1. The template's key rule says to keep accents and letters of other scripts, with an example (`people/inês-silva.md`). The two seed-README agents had made keys differently.
 2. `!` may stand alone in the brackets, and its reason may contain commas. The spec and the template now say so.
 3. A store may record when, and from whom, it learned a fact. This is optional. It uses a detail with a key the store chooses, such as `told:`, which the README declares in a new, optional section for keys used in details. Both SPEC.md runs asked for this in both rounds.
+
+## Round 3: the final round
+
+Version 0.4 as of commit `aa89d29`. This round used the questions held back since round 1 (set B), a write test in the 901-thing store, and the seeding and readability tests on the final syntax.
+
+### Read test: the held-back questions at 901 things
+
+| Format     | Model  | Correct (of 6) | Reads | Failed reads | Data read | Agent tokens | Time |
+| ---------- | ------ | -------------: | ----: | -----------: | --------: | -----------: | ---: |
+| graphmd    | Opus   |              6 |    21 |            0 |     5,182 |       26,566 | 48 s |
+| graphmd    | Sonnet |              6 |    22 |            2 |     5,021 |       25,732 | 36 s |
+| JSON lines | Opus   |              6 |     8 |            3 |   107,082 |      192,268 | 89 s |
+
+1. **All three answered every held-back question.** The changes made between rounds did not only fit set A.
+2. **graphmd read about a twentieth of the data JSON lines read, and used about a seventh of the agent tokens.**
+3. **The two failed reads came from a key that does not follow the key rule.** Sonnet made `event-bus` from the name "Event bus", but the test world's key is `events-bus`, kept from round 1. It then found the file through links. Opus opened the data stores index instead.
+4. **Both graphmd agents answered the question about vendors from the four vendor files, not the 80 incident files.** Their words: "Every relationship is written in both files, so this covers every incident."
+
+### Write test at 901 things, with a new person
+
+The four updates from round 2, plus "Lucía Fernández joined the Data team on 2026-12-14 as a data engineer, reporting to Ingrid Solberg" ([tests/prompts/write-901.md](../tests/prompts/write-901.md)).
+
+| Model  | Expected changes | Checker errors | Unrelated changes | Tool calls |  Time |
+| ------ | ---------------: | -------------: | ----------------: | ---------: | ----: |
+| Opus   |         23 of 23 |              0 |                 0 |         56 | 156 s |
+| Sonnet |         23 of 23 |              0 |                 0 |         47 |  82 s |
+
+Both created `people/lucía-fernández`, with its accents, and listed it in `people/index-2.md`, the part whose range of keys holds it. Both also added the new incident and data store to their own types' indexes. Opus noted that the other name "Lucia" already belongs to Lucía Romero, so "Lucia" may now mean either person.
+
+### Seeding: building Marco's store
+
+| Started from | Model  | Facts (of 41) | Checker errors | Warnings | Accents in keys | `told:` used | Store tokens | Questions (of 6) |
+| ------------ | ------ | ------------: | -------------: | -------: | --------------- | ------------ | -----------: | ---------------: |
+| seed README  | Opus   |            41 |              0 |        0 | kept            | every fact   |        5,421 |                6 |
+| seed README  | Sonnet |            41 |              0 |        0 | kept            | no           |        3,723 |                6 |
+| SPEC.md only | Opus   |            41 |              0 |        0 | kept            | every fact   |        5,254 |                5 |
+| SPEC.md only | Sonnet |            41 |              0 |        0 | kept            | no           |        3,579 |                6 |
+
+1. **All four stores pass the checker with no warnings, keep accents in keys, and write months as months.** In round 2, before the changes, two of the four had relationships the checker could not read, and the two seed-README agents made keys differently.
+2. **Both Opus runs recorded where every fact came from (`told:`); neither Sonnet run did.** With it, a store was about 1.45 times as large.
+3. **The one missed question comes from places inside places.** In that store Marco lives in Alfama, and Alfama is in Lisbon. Asked who lives in Lisbon, the agent read Lisbon's file, which lists only past residents, and did not follow the link back to Alfama. Three other stores also placed Marco in Alfama, and their agents got it right.
+4. **The SPEC.md runs still asked about:**
+   - The template's reading rules say a fact that is not struck out "is true now". The spec adds "or will be true from its start date", but the template does not, so a planned event could be read as true now.
+   - how to give a thing such as an event its own dates
+   - how to name things that have no natural name, such as events
+   - titles such as "Dr", the store's owner, and people known only by a first name
+   - the order of details. A `told:` value with spaces ends only where a `!` begins.
+   - where to say what a property's value means, such as that `born` is a year
+   - Template rule 5 leaves out the spec's rule on removing `.` and characters that file systems do not allow.
+
+### Reading with no context, final syntax
+
+Haiku and Sonnet were given three files from Marco's store with no README: `people/rui-costa.md`, `people/bia.md` and `events/christmas-2026-in-porto.md`. They hold `told:` details, plain words in brackets, a property that was never true, dates known to the month, and an end that is not known.
+
+- Both restated every fact correctly, including the direction of every `<-` line.
+- Both read `told: Marco 2026-11-05` as when Marco told the assistant, without being told. Haiku added that it is "not the date the fact took effect".
+- Both read the struck-out `born: 2021` with `!` as a correction. Sonnet called its reading of `!` "a guess".
+- Both read hosting and attending dated in the future as planned, not yet true.
+- Both read `(2026-12-24/)` as "from that day, with no end date". The spec says the end is not known. For a fact that has not ended, the two readings lead to the same answer.
+
+## Summary against the targets
+
+| Measure                    | Target                                                        | Result                                                                                                                                              |
+| -------------------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M1 Accuracy                | 90% with basic tools, and no fewer than the best other format | Met. Every read run from round 2 on answered every question: set A at 89 and 901 things, and set B at 901. JSON lines also answered every question. |
+| M2 Read cost               | Less stored data than JSON lines                              | Met. About 5,000 to 7,000 tokens a run, against 10,394 for JSON lines at 89 things and about 107,000 at 901.                                        |
+| M3 Growth                  | Less than 1.5 times the cost at 10 times the size             | Met after the round 2 changes: 5,345 tokens at 901 things against 6,916 at 89. Before them, 1.58 times. One run each.                               |
+| M4 Correct writes          | No checker errors after updates                               | Met. All five graphmd write runs in rounds 2 and 3 made every expected change with no checker errors, including the run at 901 things.              |
+| M5 Seeding                 | Passes the checker; at least 90% of facts                     | Met in round 3: all four stores hold all 41 facts and pass with no warnings. Missed in round 2, before the changes to brackets and dates.           |
+| M6 Reading with no context | Every fact restated correctly                                 | Met in round 1, for version 0.4, and for the final syntax.                                                                                          |
+| M7 Size                    | At most 1.5 times JSON lines                                  | Met: 13,134 tokens against 10,394, or 1.26 times.                                                                                                   |
+
+Limits: most conditions ran once, so single differences are not meaningful. The test worlds are generated and tidier than real memory. Only Claude models were tested, and no people read the files: readability for people is the first principle, and agents only stand in for them.

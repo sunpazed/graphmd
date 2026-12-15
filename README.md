@@ -51,7 +51,14 @@ A store's `README.md` holds the rules, the list of types, the list of relationsh
 
 See [docs/results.md](docs/results.md) for the full results. In short:
 
-<!-- results summary: filled in after the final round -->
+- **Agents answer as well from graphmd as from the other formats, and read far less.** Every read run from round 2 on answered every question, including six held back until the last round. graphmd agents read 5,000 to 7,000 tokens of stored data per run. JSON lines needed 10,394 tokens at 89 things and about 107,000 at 901.
+- **The cost of a read did not grow with the store.** At 901 things an agent read less than at 89, once the README told it to open a thing's file from its name and use the index only as a fallback.
+- **Writing each relationship in both files is what makes basic tools enough.** Without it, an agent with no search read 58 files instead of 27 for the same questions. Agents updated both files correctly in every write run, and the checker caught the one slip made while building a store.
+- **Agents with no instructions read the files correctly.** Haiku and Sonnet, given files without the README, restated every fact, its direction and whether it was still true.
+- **An agent can build a store from SPEC.md alone.** Its stores were as good as those built from a prepared seed. Most of the spec's changes came from what agents wrote when building stores, such as words in brackets and dates known only to the month.
+- **The format is 1.26 times the size of JSON lines,** because each relationship is written twice. Recording where each fact came from, which is optional, adds about half again.
+
+The tests used Claude models and generated test data, and most conditions ran once. No person has yet read a store to check how readable it is.
 
 ## Repository layout
 
