@@ -14,11 +14,11 @@ Two files from a store about a company. `people/sam-patel.md`:
 # Sam Patel
 Senior engineer.
 
-- = Sammy
+- aka = Sammy
 - role: senior engineer
-- member_of -> [[teams/platform]] (2024-10-01..)
-- ~~member_of -> [[teams/payments]]~~ (2022-02-01..2024-09-30)
-- reports_to -> [[people/tomás-herrera]] (2024-10-01..)
+- member_of -> [[teams/platform]] (2024-10-01/..)
+- ~~member_of -> [[teams/payments]]~~ (2022-02-01/2024-09-30)
+- reports_to -> [[people/tomás-herrera]] (2024-10-01/..)
 ```
 
 `teams/payments.md`:
@@ -27,10 +27,10 @@ Senior engineer.
 # Payments team
 Billing, invoicing and the ledger.
 
-- = Pay team
+- aka = Pay team
 - chat: #team-payments
-- member_of <- [[people/alice-chen]] (2023-06-01..)
-- ~~member_of <- [[people/sam-patel]]~~ (2022-02-01..2024-09-30)
+- member_of <- [[people/alice-chen]] (2023-06-01/..)
+- ~~member_of <- [[people/sam-patel]]~~ (2022-02-01/2024-09-30)
 - owned_by <- [[services/billing-api]]
 ```
 
@@ -90,8 +90,8 @@ Each folder holds one type of thing. Each thing's file is `<folder>/<name>.md`. 
 | Line | Kind |
 |------|------|
 | `- role: senior engineer` | Property. The key is one word with no spaces, then `: `, then the value. |
-| `- = Sammy` | Another name for this thing. One per line. |
-| `- = [[people/sam-patel]]` | This thing is the same as the linked thing, which holds its facts (see Merge, below). |
+| `- aka = Sammy` | Another name for this thing. One per line. |
+| `- same_as = [[people/sam-patel]]` | This thing is the same as the linked thing, which holds its facts (see Merge, below). |
 | `- member_of -> [[teams/platform]]` | Relationship from this thing to the linked thing: Sam is a member of Platform. |
 | `- member_of <- [[people/sam-patel]]` | Relationship from the linked thing to this thing: Sam is a member of this team. |
 | `- [[teams/platform.member_of]]` | More facts about this thing are in that file (see [Growing](#growing)). |
@@ -99,6 +99,7 @@ Each folder holds one type of thing. Each thing's file is `<folder>/<name>.md`. 
 
 - A relationship name is one word with no spaces.
 - `->` always means the thing whose file this is comes first in the sentence. `<-` means the linked thing comes first.
+- In `- aka = Sammy` and `- same_as = [[people/sam-patel]]`, the ` = ` marks the line, and the word before it is optional. It can be in any language, or left out: `- = Sammy`. A word helps people and agents who have not read this specification.
 - If the value of a property would be another thing in the store, use a relationship instead, so that both ends show it.
 
 ## Details
@@ -106,23 +107,24 @@ Each folder holds one type of thing. Each thing's file is `<folder>/<name>.md`. 
 A fact can end with details in brackets, separated by `, `:
 
 ```
-- member_of -> [[teams/platform]] (2024-10-01..)
-- ~~member_of -> [[teams/payments]]~~ (2022-02-01..2024-09-30)
-- works_on -> [[projects/eta-v2]] (2025-03..2025-11, role: reviewer)
+- member_of -> [[teams/platform]] (2024-10-01/..)
+- ~~member_of -> [[teams/payments]]~~ (2022-02-01/2024-09-30)
+- works_on -> [[projects/eta-v2]] (2025-03/2025-11, role: reviewer)
 - met -> [[people/ruth-abara]] (2026-11-03)
 - ~~managed_by -> [[people/yuki-sato]]~~ (! entered for the wrong customer)
 ```
 
 | Detail | Meaning |
 |--------|---------|
-| `2022-02-01..2024-09-30` | True from the first day to the last day, both included. |
-| `2024-10-01..` | True from that day on. |
-| `..2024-09-30` | True until that day. When it started is not known. |
+| `2022-02-01/2024-09-30` | True from the first day to the last day, both included. |
+| `2024-10-01/..` | True from that day on, with no end. |
+| `2022-02-01/` | True from that day until a day that is not known. |
+| `/2024-09-30` | True until that day, from a day that is not known. |
 | `2026-11-03` | True on that day only. |
 | `! <reason>` | The fact was never true. It comes last, and the text after `!` says why. |
 | `<key>: <value>` | Any other detail, in the store's own words. |
 
-Dates are `YYYY-MM-DD`. When the day or month is not known, use `YYYY-MM` or `YYYY`. A fact with no dates that is not struck out is true now, and the store does not say since when.
+Dates and ranges follow ISO 8601: `YYYY-MM-DD`, and two dates joined by `/`. `..` marks a range with no end, and an empty side marks a day that is not known. When the day or month is not known, use `YYYY-MM` or `YYYY`. A fact with no dates that is not struck out is true now, and the store does not say since when.
 
 The brackets hold details only if everything inside them is one of the forms above. Otherwise they are part of the line's text, as in `- title: Engineer (Payments)`.
 
@@ -131,11 +133,11 @@ The brackets hold details only if everything inside them is one of the forms abo
 A fact is never deleted. When it stops being true, it is struck out and its end date is added:
 
 ```
-- ~~member_of -> [[teams/payments]]~~ (2022-02-01..2024-09-30)
+- ~~member_of -> [[teams/payments]]~~ (2022-02-01/2024-09-30)
 ```
 
 - A fact that is not struck out is true now, or will be true from its start date.
-- A struck-out fact is no longer true. If it has no end date, it ended on a day the store does not know.
+- A struck-out fact is no longer true. If the day it ended is not known, its range ends with `/`: `(2022-02-01/)`.
 - A struck-out fact marked `!` was never true.
 - Correcting the spelling of a fact is not a change in what is true. Fix it in place.
 
@@ -149,8 +151,8 @@ Every relationship is written twice:
 The two lines have the same name, the same details and the same strike-out. Only the arrow and the link differ:
 
 ```
-people/sam-patel.md   - ~~member_of -> [[teams/payments]]~~ (2022-02-01..2024-09-30)
-teams/payments.md     - ~~member_of <- [[people/sam-patel]]~~ (2022-02-01..2024-09-30)
+people/sam-patel.md   - ~~member_of -> [[teams/payments]]~~ (2022-02-01/2024-09-30)
+teams/payments.md     - ~~member_of <- [[people/sam-patel]]~~ (2022-02-01/2024-09-30)
 ```
 
 So the answer to "who is a member of Payments?" is in the Payments file. Nobody needs to search the store for it.
@@ -200,7 +202,7 @@ No search and no commands are needed. Search makes some steps faster.
 | Correct a fact that was never true | Strike it out and add `! <reason>`, in both files if it is a relationship. Then add the right fact. |
 | Change a property | Strike out the old line with its end date and add the new line. |
 | Rename a thing | Change its `# ` line and add the old name as another name. The key does not change. |
-| Merge two things that are the same | Choose the one to keep. Move every fact to it, and change the other end of each relationship to link to it. Add the other thing's names as other names. Reduce the other file to its name line and `- = [[<key of the one kept>]]`, and remove its index line. |
+| Merge two things that are the same | Choose the one to keep. Move every fact to it, and change the other end of each relationship to link to it. Add the other thing's names as other names. Reduce the other file to its name line and `- same_as = [[<key of the one kept>]]`, and remove its index line. |
 | Remove a thing | Do not. Only a thing created by mistake, which nothing links to, may be deleted along with its index line. |
 
 Make both ends of a relationship change before doing anything else. If a change is interrupted, the two lines will differ, and the rules below will show where.
@@ -217,12 +219,12 @@ A store must follow these rules. Each one can be checked by reading the files.
 4. The README declares every type folder and relationship name the store uses, and each relationship joins the types its declaration gives.
 5. Every thing has exactly one index line, except a thing merged into another. Every index line links to a file that exists.
 6. Dates are valid, and no start date is after its end date.
-7. Every fact marked `!` is struck out.
+7. Every fact marked `!`, and every fact with an unknown end (`2022-02-01/`), is struck out. No struck-out fact has an open end (`/..`).
 8. No two keys differ only in case or in Unicode form (see below).
 
 A store should also follow these:
 
-- A fact whose end date has passed is struck out.
+- A fact whose end date has passed is struck out (this depends on today's date).
 - No two things share another name.
 - Each file is short enough to read at once: about 80 lines for a thing, and about 200 lines for an index.
 
@@ -232,17 +234,17 @@ A store should also follow these:
 
 **A long index.** When the README's index passes about 150 lines, move each type's lines to `<folder>/index.md`. The README then keeps one line per type: ``- `people/index.md` ``.
 
-When a type's index passes about 200 lines, split it into parts by key order: `people/index-1.md`, `people/index-2.md`, and so on. `people/index.md` then lists each part with the first key it holds. It also lists every other name of that type, with its link, so a thing can be found by another name without opening the parts:
+When a type's index passes about 200 lines, split it into parts by key order: `people/index-1.md`, `people/index-2.md`, and so on. `people/index.md` then lists each part with the first key it holds; a part holds every key from its own first key up to the next part's. It also lists every other name of that type, with its link, so a thing can be found by another name without opening the parts:
 
 ```
-- `people/index-1.md` alice-chen..
-- `people/index-2.md` hannah-brooks..
+- `people/index-1.md` alice-chen
+- `people/index-2.md` hannah-brooks
 
 - Ally = [[people/alice-chen]]
 - Sammy = [[people/sam-patel]]
 ```
 
-A new thing goes in the part whose range includes its key. When a part passes about 200 lines, split it in two and add a line for the new part. No index file holds counts or totals, because nobody would keep them up to date.
+A new thing goes in the part whose keys it falls between. When a part passes about 200 lines, split it in two and add a line for the new part. No index file holds counts or totals, because nobody would keep them up to date.
 
 ## Languages and scripts
 
@@ -266,6 +268,8 @@ If the key is already taken, add a word that tells the two things apart: `people
 
 Save file names and links in Unicode composed form (NFC), so that `á` is always one character. Some systems ignore case or Unicode form in file names. Lower-case keys in one form ensure that two different keys never name the same file.
 
+**Words in the format.** The words `aka` and `same_as` in the examples are optional and can be replaced by words in the store's language, such as `- 別名 = タロウ`.
+
 **Relationship names.** A name is one word with no spaces, in any script, or a symbol: `member_of`, `所属`, `μέλος_του`, `∈`. Its meaning is given by its line in the README, which may give the meaning in more than one language. A word in the store's main language is easier to read than a symbol.
 
 **Right-to-left scripts.** In Arabic or Hebrew text, an editor may show `->` pointing the other way. The meaning is fixed by the characters as stored: `->` means the thing whose file this is comes first in the sentence.
@@ -287,11 +291,11 @@ Create a folder and copy the block below into `README.md`. Replace the parts in 
 - `[[people/ada-park]]` is a link to that file.
 - Each line that starts with `- `, above a file's first `## ` heading, is one fact:
   - `- role: designer` is a property.
-  - `- = Ada` is another name for the thing.
+  - `- aka = Ada` is another name for the thing.
   - `- member_of -> [[teams/design]]` is a relationship from this thing to another thing.
   - `- member_of <- [[people/ada-park]]` is a relationship from another thing to this thing. In `teams/design.md` it means "Ada Park is a member of the design team".
 - Every relationship is written in both files, with `->` in one and `<-` in the other.
-- Brackets at the end of a fact give details. `(2023-06-01..2024-09-30)` means true from the first day to the last, both included. `(2023-06-01..)` means true from that day on.
+- Brackets at the end of a fact give details. `(2023-06-01/2024-09-30)` means true from the first day to the last, both included. `(2023-06-01/..)` means true from that day on. An empty side, as in `(2023-06-01/)`, means the day is not known.
 - A fact that is not struck out is true now. A struck-out fact, `~~like this~~`, is no longer true. If its brackets hold `!`, it was never true, and the text after `!` says why.
 - Text below a file's first `## ` heading is free text.
 
@@ -299,7 +303,7 @@ Create a folder and copy the block below into `README.md`. Replace the parts in 
 
 1. Write one fact per line. Never delete a fact.
 2. To add a relationship, add the `->` line to the file of the thing it starts from, and the matching `<-` line to the other file. The two lines are the same except for the arrow and the link.
-3. When a fact stops being true, strike it out and add its last day, like `(2023-06-01..2024-09-30)`, in both files. Then add the new fact.
+3. When a fact stops being true, strike it out and add its last day, like `(2023-06-01/2024-09-30)`, in both files. Then add the new fact.
 4. If a fact was never true, strike it out and add `! <reason>` in its brackets, in both files.
 5. To add a thing, create its file with a `# Name` line and a one-line summary, and add a line for it to the index. Its file name is its name in lower case with `-` for spaces: Ada Park is `people/ada-park.md`.
 6. Before using a new type or relationship name, add it below. Dates are YYYY-MM-DD.
