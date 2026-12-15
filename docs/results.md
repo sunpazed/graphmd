@@ -185,3 +185,78 @@ This meets M6 for version 0.4.
 - macOS keeps a file name in the Unicode form it was written in, but opens it by either form. A link in composed form (NFC) to a file whose name is decomposed works on macOS and fails on Linux. The checker warns about names that are not NFC.
 - Git on macOS stores names in composed form (`core.precomposeunicode` is on by default), so a store committed from a Mac checks out correctly elsewhere.
 - macOS ignores case in file names: `Ada.md` and `ada.md` are one file. This is why keys are lower case.
+
+## Round 2: version 0.4 at 89 and 901 things, writes and seeding
+
+All runs used agents that could only read, edit and create files. "Agent tokens" is the figure the harness reported for each run in this round. It is counted differently from round 1, so compare it only within this round.
+
+### Read test: growth from 89 to 901 things
+
+Opus, the 12 questions of set A. The 901-thing store is the 89-thing store plus 24 unrelated divisions, so every answer is the same. At 901 things the graphmd index is split into one file per type, and the people and services indexes into parts.
+
+| Run | Format              | Things | Correct | Reads | Failed reads | Data read | Agent tokens |  Time |
+| --- | ------------------- | -----: | ------: | ----: | -----------: | --------: | -----------: | ----: |
+| r9  | graphmd             |     89 |      12 |    27 |            0 |     6,649 |       32,766 |  71 s |
+| r10 | graphmd, write once |     89 |      12 |    58 |            0 |     7,711 |       40,775 | 105 s |
+| r11 | graphmd             |    901 |      12 |    36 |            0 |    10,501 |       40,533 |  82 s |
+| r12 | JSON lines          |    901 |      12 |     7 |            2 |   109,244 |      194,445 |  81 s |
+
+The read-cost model ([tests/scale.py](../tests/scale.py) `--cost`) gives these medians per question:
+
+| Format              | 89 things | 901 things | Growth |
+| ------------------- | --------: | ---------: | -----: |
+| graphmd             |     3,365 |      5,159 |  1.53x |
+| graphmd, write once |     4,183 |      7,603 |  1.82x |
+| JSON lines          |    10,394 |    107,081 | 10.30x |
+| Prose notes         |     7,460 |     80,154 | 10.74x |
+
+What this shows:
+
+1. **Size did not change accuracy.** Both formats answered all 12 questions at 901 things (M1).
+2. **graphmd read 1.58 times as much data at ten times the size, and used 1.24 times the agent tokens.** M3's target is less than 1.5 times. It is missed on data read and met on agent tokens. The model predicted 1.53 times.
+3. **Most of the extra data was index files.** At 901 things the agent read the README and seven type indexes first: 6,737 of its 10,501 tokens. Several were not needed. The teams and incidents indexes are mostly filler, and `people/index.md` only lists the parts, none of which the agent opened. It built most paths from the key rule instead.
+4. **JSON lines could not be read in one call at 901 things.** The file (356 KB) was over the Read tool's limit, so the agent read it in two large pieces: 109,244 tokens, 10.4 times what graphmd read.
+5. **Writing each relationship once still costs reads.** With no search, the write-once agent read every service, every incident and every person file for the backward questions: 58 reads against 27. Its own words: "a search for a link such as `[[teams/platform]]` would have avoided most of the 58 reads".
+
+### Write test
+
+The four updates from [tests/prompts/write.md](../tests/prompts/write.md), scored by [tests/write_check.py](../tests/write_check.py).
+
+| Run | Format              | Model  | Expected changes | Checker errors | Unrelated changes | Tool calls |  Time |
+| --- | ------------------- | ------ | ---------------: | -------------: | ----------------: | ---------: | ----: |
+| w1  | graphmd             | Opus   |         18 of 18 |              0 |                 0 |         38 | 114 s |
+| w2  | graphmd             | Sonnet |         18 of 18 |              0 |                 0 |         36 |  55 s |
+| w3  | graphmd, write once | Opus   |         18 of 18 |              0 |                 0 |         23 |  74 s |
+
+All three meet M4. Where they differed, each copied a convention already in the store. The new data store was titled "tracking-db" by two agents and "Tracking database", with `aka = tracking-db`, by the third. All three wrote the correction as `(2023-01-01/.. ! recorded by mistake)`, the form accepted since the key test.
+
+### Seeding: building Marco's store
+
+Each agent turned Marco's 14 notes into a store. Two started from the seed README ([tests/seed/marco-seed.md](../tests/seed/marco-seed.md)), which lists Marco's types and relationship names. Two started from an empty folder and `SPEC.md`, and wrote their own README. A new Sonnet agent, with only Read, then answered the six questions in [tests/seed/marco-questions.md](../tests/seed/marco-questions.md) from each store.
+
+| Run | Started from | Model  | Facts (of 41) | Checker errors | Warnings | Relationships the checker cannot read | Questions (of 6) | Tool calls |  Time |
+| --- | ------------ | ------ | ------------: | -------------: | -------: | ------------------------------------: | ---------------: | ---------: | ----: |
+| s1  | seed README  | Opus   |            41 |              0 |       16 |                                     8 |                6 |         30 | 225 s |
+| s2  | seed README  | Sonnet |            41 |              2 |        6 |                                     3 |                6 |         30 |  76 s |
+| s3  | SPEC.md only | Opus   |            41 |              0 |        0 |                                     0 |                6 |         30 | 305 s |
+| s4  | SPEC.md only | Sonnet |            41 |              0 |        0 |                                     0 |                5 |         30 |  95 s |
+
+"Facts" are graded by reading the store, as [tests/seed/marco-expected.md](../tests/seed/marco-expected.md) says.
+
+What this shows:
+
+1. **Every store holds all 41 facts as text, but the two built from the seed README fail the checker part of M5.** In those two stores, 8 and 3 relationships are written in a way the checker reads as notes, so a program loading the graph would miss them. A reader, person or agent, still understands them.
+2. **Starting from SPEC.md gave cleaner stores than starting from the seed README.** The spec explains dates known only to the month and the forms of details. The seed's rules say only "Dates are YYYY-MM-DD", and show no details other than dates.
+3. **Why relationships became unreadable.** The agents wrote:
+   - words in brackets: `(married)`, `(best friend from university)`, `(role: data analyst, remote)`
+   - two bracket groups: `(role: baker) (2025-04-01/..)`; Marco's seed says "put the job in the brackets, like `(role: nurse)`"
+   - strike-out around the brackets: `~~lives_in -> [[places/lisbon]] (/)~~`
+   - `(/)` for "dates not known"
+4. **Dates known only to the month.** Both seed-README runs took "Dates are YYYY-MM-DD" literally. Sonnet guessed days (`2025-03-01`). Opus left the dates out and kept the months in free text under `## Notes`. Both SPEC.md runs wrote `2025-03/..`.
+5. **A start date with an unknown end, on a fact that has not ended.** Helena joins the Christmas stay on the 24th, and the notes do not say when she leaves. The four runs wrote it four ways: `(2026-12-24/)`, which rule 7 calls an error; `(2026-12-24, note: ...)`, which means "that day only"; `(from: 2026-12-24)`; and `(joins: 2026-12-24)`. The agent asked about the "that day only" store could not confirm that Helena would be there on the 25th, which is the one question it missed.
+6. **Other gaps the SPEC.md runs reported:**
+   - how to write a relationship that reads the same both ways, such as `sibling_of`
+   - whether to record a value that a later note corrects, when building from old notes
+   - where an event's dates go
+   - whether a title such as "Dr" belongs in a name
+   - where to record when a fact was told
