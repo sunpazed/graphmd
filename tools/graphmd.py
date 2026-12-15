@@ -50,6 +50,7 @@ DATE_KEYS = ("range", "from", "until", "on", "open", "end_unknown", "text", "!")
 INDEX_RE = re.compile(r"^- " + LINK + r"\s*(?P<rest>.*)$")
 TYPE_DECL_RE = re.compile(r"^- `(?P<folder>[^`/]+)/`:?\s*(?P<desc>.*)$")
 REL_DECL_RE = re.compile(r"^- `(?P<rel>[^`/]+)`(?P<rest>.*)$")
+DETAIL_DECL_RE = re.compile(r"^- `(?P<key>[^`/]+):`\s*(?P<desc>.*)$")                  # - `told:` when we learned it
 REL_ENDS_RE = re.compile(r"^\s*(?P<src>(?:`[^`/]+/`[\s,]*)+)->\s*(?P<dst>(?:`[^`/]+/`[\s,]*)+)")
 FOLDER_RE = re.compile(r"`([^`/]+)/`")
 POINTER_RE = re.compile(r"^- `(?P<target>[^`]+\.md)`")                          # - `people/index.md`
@@ -240,6 +241,7 @@ class Store:
         self.types = {}          # folder -> description
         self.rels = {}           # relationship name -> description
         self.rel_ends = {}       # relationship -> (source folders, target folders)
+        self.detail_keys = {}    # key used in details -> description (optional in a README)
         self.index = {}          # key -> (file, line_no, text after the link)
         self.index_files = []
         self.files = {}          # key -> path, for things and continuation files
@@ -287,6 +289,10 @@ class Store:
                 m = TYPE_DECL_RE.match(line)
                 if m:
                     self.types[nfc(m.group("folder"))] = m.group("desc")
+                    continue
+                m = DETAIL_DECL_RE.match(line)
+                if m:
+                    self.detail_keys[m.group("key")] = m.group("desc")
                     continue
                 m = REL_DECL_RE.match(line)
                 if m and not m.group("rel").endswith(".md"):

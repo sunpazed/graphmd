@@ -224,7 +224,16 @@ def main():
         assert not any("unknown end" in p[3] for p in store.check()), store.problems
         print("ok  brackets after a link: words, several groups, strike-out round the brackets, an unknown end")
 
-        # 12. The seed is the template in SPEC.md, word for word.
+        # 12. Keys used in details are declared on their own line; `!` may stand alone, with commas in its reason.
+        store = graphmd.Store(root6)
+        assert "told" in store.detail_keys and "role" in store.detail_keys and "told:" not in store.rels, store.rels
+        f = graphmd.Fact(node, 1, "- ~~born: 2021~~ (! wrong year, it was 2020)")
+        assert f.kind == "prop" and f.value == "2021" and f.wrong and f.details["!"] == "wrong year, it was 2020", f.details
+        f = graphmd.Fact(node, 1, "- lives_in -> [[places/porto]] (2025-03/.., told: Marco 2026-11-02)")
+        assert f.details["told"] == "Marco 2026-11-02" and f.details["from"] == "2025-03", f.details
+        print("ok  keys declared for details, a ! alone in its brackets, and where a fact came from")
+
+        # 13. The seed is the template in SPEC.md, word for word.
         with open(os.path.join(HERE, "..", "SPEC.md"), encoding="utf-8") as fh:
             spec = fh.read()
         template = spec[spec.index("```markdown\n# <Name of this store>") + len("```markdown\n"):]

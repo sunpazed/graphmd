@@ -115,18 +115,20 @@ A fact can end with details in brackets, separated by `, `:
 - ~~managed_by -> [[people/yuki-sato]]~~ (2023-01-01/.. ! entered for the wrong customer)
 ```
 
-| Detail                  | Meaning                                                                                         |
-| ----------------------- | ----------------------------------------------------------------------------------------------- |
-| `2022-02-01/2024-09-30` | True from the first day to the last day, both included.                                         |
-| `2024-10-01/..`         | True from that day on, with no end.                                                             |
-| `2022-02-01/`           | True from that day until a day that is not known.                                               |
-| `/2024-09-30`           | True until that day, from a day that is not known.                                              |
-| `2026-11-03`            | True on that day only.                                                                          |
-| `! <reason>`            | The fact was never true. It comes last, after a space or `, `, and the text after `!` says why. |
-| `<key>: <value>`        | Any other detail, in the store's own words.                                                     |
-| Other words             | A note about the fact, such as `met at university`. Only after a relationship's link.           |
+| Detail                  | Meaning                                                                                                                                       |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `2022-02-01/2024-09-30` | True from the first day to the last day, both included.                                                                                       |
+| `2024-10-01/..`         | True from that day on, with no end.                                                                                                           |
+| `2022-02-01/`           | True from that day until a day that is not known.                                                                                             |
+| `/2024-09-30`           | True until that day, from a day that is not known.                                                                                            |
+| `2026-11-03`            | True on that day only.                                                                                                                        |
+| `! <reason>`            | The fact was never true. It comes last, after a space or `, `, or alone in the brackets. Everything after `!` is the reason, commas included. |
+| `<key>: <value>`        | Any other detail, in the store's own words.                                                                                                   |
+| Other words             | A note about the fact, such as `met at university`. Only after a relationship's link.                                                         |
 
 Dates and ranges follow ISO 8601: `YYYY-MM-DD`, and two dates joined by `/`. `..` marks a range with no end, and an empty side marks a day that is not known. When the day or month is not known, use `YYYY-MM` or `YYYY`. A fact with no dates that is not struck out is true now, and the store does not say since when.
+
+**Where a fact came from.** A store may record when, and from whom, it learned a fact. Doing so is optional. Use a detail with a key in the store's own language, declare the key in the README, and use it the same way on every fact that has it: `- lives_in -> [[places/porto]] (2025-03/.., told: Marco 2026-11-02)`. Like any other detail, it is written on both lines of a relationship.
 
 After a relationship's link, everything in brackets is details. Several bracket groups count as one, and the strike-out may cover the brackets. On any other line, brackets hold details only if everything inside them is a date, a range, `!` or `<key>: <value>`. Otherwise they are part of the line's text, as in `- title: Engineer (Payments)`.
 
@@ -169,9 +171,10 @@ A store's `README.md` is its entry point. It holds, in the store's own language 
 2. The rules for reading and changing the store, copied from the [template](#starting-a-store) and translated if needed.
 3. One line per type: ``- `people/`: a person. Properties: `role`, `email`.``
 4. One line per relationship name, with the types it joins and its meaning: ``- `member_of` `people/` -> `teams/`: is a member of the team. From the team: has member.`` When a side can be more than one type, list them with spaces: `` `services/` `datastores/` ``.
-5. The index: one line per thing, grouped under a heading for each type: `- [[people/sam-patel]] Sam Patel = Sammy: senior engineer.` After the link comes the name, the other names after `=`, and after `: ` the summary. When the index is split, this part holds one line per type instead (see [Growing](#growing)).
+5. Optionally, one line per key used in details, with what it means: ``- `told:` when, and from whom, the store learned the fact.``
+6. The index: one line per thing, grouped under a heading for each type: `- [[people/sam-patel]] Sam Patel = Sammy: senior engineer.` After the link comes the name, the other names after `=`, and after `: ` the summary. When the index is split, this part holds one line per type instead (see [Growing](#growing)).
 
-A reader or a program recognises these lines by their shape, not by their headings. A type line starts with a folder in backticks, a relationship line with a name in backticks, and an index line with a link.
+A reader or a program recognises these lines by their shape, not by their headings. A type line starts with a folder in backticks, a detail key line with a key and `:` in backticks, a relationship line with a name in backticks, and an index line with a link.
 
 ## Working with basic tools
 
@@ -309,8 +312,8 @@ Create a folder and copy the block below into `README.md`. Replace the parts in 
 1. Write one fact per line. Never delete a fact.
 2. To add a relationship, add the `->` line to the file of the thing it starts from, and the matching `<-` line to the other file. The two lines are the same except for the arrow and the link.
 3. When a fact stops being true, strike it out and add its last day, like `(2023-06-01/2024-09-30)`, in both files. Then add the new fact.
-4. If a fact was never true, strike it out and add `! <reason>` at the end of its brackets, in both files: `(2024-01-01/.. ! recorded by mistake)`.
-5. To add a thing, create its file with a `# Name` line and a one-line summary, and add a line for it to the index. Its file name is its name in lower case with `-` for spaces: Ada Park is `people/ada-park.md`.
+4. If a fact was never true, strike it out and add `! <reason>` at the end of its brackets, in both files: `(2024-01-01/.. ! recorded by mistake)`, or `(! recorded by mistake)` if it has no dates.
+5. To add a thing, create its file with a `# Name` line and a one-line summary, and add a line for it to the index. Its file name is its name in lower case with `-` for spaces. Keep accents and letters of other scripts: Ada Park is `people/ada-park.md` and Inês Silva is `people/inês-silva.md`.
 6. Before using a new type or relationship name, add it below. Dates are YYYY-MM-DD. When the day or month is not known, write YYYY-MM or YYYY.
 
 ## Types
@@ -321,6 +324,13 @@ Create a folder and copy the block below into `README.md`. Replace the parts in 
 ## Relationships
 
 - `member_of` `people/` -> `teams/`: is a member of the team. From the team: has member.
+
+## Details
+
+Optional. One line per key used in brackets, with what it means:
+
+- `role:` the job someone does there.
+- `told:` when, and from whom, the store learned the fact.
 
 ## Index
 

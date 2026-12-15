@@ -303,3 +303,9 @@ After the change, the agent at 901 things opened only two type indexes (services
   - where an event's dates go
   - how to name the store's owner and people known only by a first name
   - whether `!` may stand alone in the brackets, and whether its reason may contain a comma (it may, but the text does not say so clearly)
+
+### Changes made after the rerun
+
+1. The template's key rule says to keep accents and letters of other scripts, with an example (`people/inês-silva.md`). The two seed-README agents had made keys differently.
+2. `!` may stand alone in the brackets, and its reason may contain commas. The spec and the template now say so.
+3. A store may record when, and from whom, it learned a fact. This is optional. It uses a detail with a key the store chooses, such as `told:`, which the README declares in a new, optional section for keys used in details. Both SPEC.md runs asked for this in both rounds.
