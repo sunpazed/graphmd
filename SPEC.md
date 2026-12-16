@@ -103,7 +103,7 @@ The order of facts carries no meaning. Writers often list current facts before e
 - `->` always means the thing whose file this is comes first in the sentence. `<-` means the linked thing comes first.
 - In `- aka = Sammy` and `- same_as = [[people/sam-patel]]`, the ` = ` marks the line, and the word before it is optional. It can be in any language, or left out: `- = Sammy`. A word helps people and agents who have not read this specification.
 - If the value of a property would be another thing in the store, use a relationship instead, so that both ends show it.
-- A link points to a thing in the store. To refer to a file outside the store, give its path, relative to the store's folder, as a property: `- source: ../docs/slow-calls.md`.
+- A link points to a thing in the store. To refer to a file outside the store, give its path, relative to the store's folder, as a property: `- source: ../docs/slow-calls.md`. See [A store that maps other files](#a-store-that-maps-other-files).
 
 ## Details
 
@@ -143,6 +143,13 @@ A fact is never deleted. When it stops being true, it is struck out and its end 
 - ~~member_of -> [[teams/payments]]~~ (2022-02-01/2024-09-30)
 ```
 
+A property that changes is handled the same way. The old value is struck out, and the new value is added:
+
+```
+- ~~status: open~~ (2026-07-01/2026-07-22)
+- status: fixed (2026-07-23/..)
+```
+
 - A fact that is not struck out is true now, or will be true from its start date. If its range ends with `/`, it ends on a day the store does not know yet: `(2026-12-24/)`.
 - A struck-out fact is no longer true. If the day it ended is not known, its range ends with `/`: `(2022-02-01/)`.
 - A struck-out fact marked `!` was never true. It keeps the dates it was recorded with, even an open end.
@@ -172,7 +179,7 @@ A store's `README.md` is its entry point. It holds, in the store's own language 
 
 1. `# ` and the store's name, and a sentence on what it holds.
 2. The rules for reading and changing the store, copied from the [template](#starting-a-store) and translated if needed.
-3. One line per type: ``- `people/`: a person. Properties: `role`, `email`.``
+3. One line per type: ``- `people/`: a person. Properties: `role`, `email`.`` A property can list the words it takes, so that every writer uses the same ones: ``Properties: `role`, `level` (junior, senior, lead).``
 4. One line per relationship name, with the types it joins and its meaning: ``- `member_of` `people/` -> `teams/`: is a member of the team. From the team: has member.`` When a side can be more than one type, list them with spaces: `` `services/` `datastores/` ``.
 5. Optionally, one line per key used in details, with what it means: ``- `told:` when, and from whom, the store learned the fact.``
 6. The index: one line per thing, grouped under a heading for each type: `- [[people/sam-patel]] Sam Patel = Sammy: senior engineer.` After the link comes the name, the other names after `=`, and after `: ` the summary. A name should not contain `: `, so that the summary is easy to find. When the index is split, this part holds one line per type instead (see [Growing](#growing)).
@@ -186,10 +193,19 @@ The format does not decide what becomes a thing, what becomes a line and what st
 1. **Make something a thing if you will look it up by name, or link to it from more than one place:** a person, a team, a customer, a project, a card. Otherwise make it a line on the thing it belongs to. An action item is usually one line on its owner's file, linked to what it is about: `- to_do -> [[projects/eta-v2]] (due: 2026-12-11, review the rollout plan)`. Make it a thing of its own only if it needs its own history, or links to several things.
 2. **Write facts as lines, and keep free text short.** If a sentence says who did what, what is true or when, write it as a fact. Free text is for context nobody is likely to ask about. A fact left in free text cannot be found by following links.
 3. **Give a thing its own dates as a property:** `- dates: 2026-12-23/2026-12-27` for an event, `- born: 2020` for a person. Dates on a relationship say when the relationship was true, not when the thing happened.
-4. **Name a thing that has no natural name with a short description of what it is:** "Christmas 2026 in Porto", "Move billing to the new ledger". Its key comes from that name like any other.
+4. **Name a thing that has no natural name with a short description of what it is:** "Christmas 2026 in Porto", "Move billing to the new ledger". Its key comes from that name like any other. Name what is known. If the cause of a problem is not confirmed, name the problem, "Logins fail after the update", not the suspected cause, "Cache bug breaks logins". Put the cause in a fact, which can be dated, and struck out if it proves wrong.
 5. **Name people as fully as the source does.** If only a first name is known, use it: `people/marco`. Put titles and short forms in other names: `- aka = Dr Inês Silva`. When a fuller name turns up later, change the `# ` line and keep the key. The person a store belongs to is a thing like any other, and the README can say who it is.
 6. **When two names may be the same thing, keep both and say so.** Link them with a relationship the README declares, such as `- maybe_same_as -> [[people/alice-chen]]` in `people/ally.md`, with the reason as a remark. Merge them once it is confirmed.
 7. **Link a thing to the larger thing it is part of:** `- located_in -> [[places/lisbon]]`. A question about the larger thing then takes a second step. To answer "who lives in Lisbon?", read Lisbon's file and follow its `<-` lines to the places inside it.
+
+## A store that maps other files
+
+A store can be a map over files kept elsewhere, such as the documents in a repository. Each thing names the file it was taken from: `- source: ../findings/login-failures.md`. That file stays the full record. Where the two disagree, the file is right.
+
+1. **Copy a value only if readers will look for it, compare it or filter by it.** Read the text and comments around it first. Copy its unit, qualifier and dates with it, as details: `- users: 4000 (unit: monthly active)`, `- status: fixed (2026-07-23/.., scope: first release only)`. If a value cannot be copied with its meaning, leave it in the file.
+2. **Reword a copied comment so that it reads as a short detail.** Details are separated by `, `, so a detail's value cannot contain one.
+3. **Several files about one thing make one thing,** with a `source:` line for each file.
+4. **Keep the store in step with the files.** When a file changes, change its thing in the same edit. A program that compares the store's values with the files can find the ones that differ.
 
 ## Working with basic tools
 

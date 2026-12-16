@@ -507,5 +507,26 @@ Made on 2026-12-16 from what agents misread or asked about in rounds 2 and 3, th
 - **Keys:** dots and the characters some systems forbid become `-`, instead of being dropped, so `acme.com` becomes `acme-com`. Other punctuation is left out, and letters and digits are kept. The checker and every test store gave the same results under the new rule.
 - **Files outside the store:** a link points only inside the store. A file outside it is referred to by a path, in a property.
 
-SPEC.md is now 354 lines.
+SPEC.md was then 354 lines.
 
+### Additions after the first store built from 0.5
+
+On 2026-12-16 we reviewed a store of 272 things that an agent had built from 0.5 over the documents in an existing repository. Each thing names its document in a `source:` line.
+
+- The checker found 0 errors. Every key followed the key rule, and every `source:` path existed.
+- An agent with only file tools answered 8 of 8 questions from the store alone, in 51 reads. One question, "which findings have a given review state?", took 38 of those reads, because it meant reading every file of that type.
+- A second agent compared the store with its documents. Every copied value matched, but some had lost the comment next to them that changed their meaning: a count with no unit, a status that applied to only part of a problem, and a list of customers that held a person's username. No fact had dates, although the documents gave them. Some names stated a cause the documents said was not confirmed. One property used seven words from two scales.
+
+Changes, all guidance; the format did not change, so the version stays 0.5:
+
+- **A new section, "A store that maps other files".** Copy a value only with its unit, qualifier and dates, or leave it in the file. Reword a copied comment to fit as a detail, since details are separated by `, `. Make several files about one subject one thing, with a `source:` line for each. Keep the store in step with the files.
+- **History:** an example of a property that changes.
+- **Rule of thumb 4:** name what is known, not a cause that is not confirmed.
+- **README type lines** can list the words a property takes.
+
+Considered and not changed:
+
+- **Property values in index lines,** to make filtering cheaper. Rejected: a second copy of a value that changes is what caused most of the errors in this store.
+- **A rule for commas inside details.** Rejected: the writer rewords the comment instead.
+
+SPEC.md is now 370 lines.
