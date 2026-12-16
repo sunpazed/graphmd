@@ -80,6 +80,7 @@ These tests used Claude models and generated test data, and most conditions ran 
 | [tools/graphmd.py](tools/graphmd.py)                       | Checker and repair tool (Python standard library only)                                             |
 | [tests/](tests/)                                           | Test world, format generators, questions, prompts and scoring scripts                              |
 | [docs/introducing-graphmd.md](docs/introducing-graphmd.md) | An introduction: overview, philosophy and results so far                                           |
+| [docs/syntax.md](docs/syntax.md)                           | The syntax explained for people, with worked examples                                              |
 | [LICENSE](LICENSE)                                         | BSD 3-Clause License                                                                               |
 | [AGENTS.md](AGENTS.md)                                     | Instructions for AI agents working with a store or in this repository                              |
 | `examples-meetings*/`                                      | Real meeting notes, the store built from them and the test materials. Local only: git ignores them |
