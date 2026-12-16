@@ -387,11 +387,11 @@ Haiku and Sonnet were given three files from Marco's store with no README: `peop
 
 Limits: most conditions ran once, so single differences are not meaningful. The test worlds are generated and tidier than real memory. Only Claude models were tested, and no people read the files: readability for people is the first principle, and agents only stand in for them.
 
-## Real data: two days of meeting notes (in progress)
+## Real data: two days of meeting notes
 
 Started on 2026-12-15, with the format as of commit `aa89d29`. The aim is to see whether an agent can build a graph from real notes using only SPEC.md, and how well agents can then query it.
 
-The source is 21 meeting summaries from two days (10 and 11 December 2026) of a software company's product and engineering team: standups, planning meetings, one-to-ones and sales and security reviews. Each summary has the attendees, a short summary, decisions, action items, open questions and a longer discussion. The notes are private, so they are not in this repository. They and everything built from them are in folders that git ignores: `examples-meetings/`, `examples-meetings-store/` and `examples-meetings-test/`.
+The source is 21 meeting summaries from two days (10 and 11 December 2026) of a software company's product and engineering team: standups, planning meetings, one-to-ones and sales and security reviews. Each summary has the attendees, a short summary, decisions, action items, open questions and a longer discussion. The notes are private, so they are not in this repository. They and everything built from them were kept in folders that git ignores (`examples-meetings/`, `examples-meetings-store/` and `examples-meetings-test/`), and were deleted on 2026-12-16.
 
 ### Building the store
 
@@ -466,7 +466,9 @@ The builder never saw them. New agents answered with only Read: Opus and Sonnet 
 
 Two days of summaries (29,519 tokens) still fit in one reading. The round 2 and 3 tests suggest the store's advantage grows with size: at 901 things, JSON lines needed about 107,000 tokens per run, while graphmd needed about 5,000. The next steps test that with more days of meetings.
 
-### Not done yet
+### Not done
+
+These steps were planned but not carried out, because the meeting notes were deleted on 2026-12-16. Versions 0.5 to 0.7 addressed most of the spec's open points listed in item 3; the summary line of a merged file and a store's own date remain open.
 
 1. **A lighter design.** Rebuild with action items and decisions as lines rather than files, and with free text kept short. Compare size, build cost and answers.
 2. **Updates.** Add the meetings of 14 and 15 December to the existing store, then rerun the questions, plus new ones, against the store and against all the summaries.

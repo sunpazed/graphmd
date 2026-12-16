@@ -44,7 +44,7 @@ uv run --with tiktoken python tests/static.py /tmp/graphmd-build
 
 Rules:
 
-- **`examples-meetings/`, `examples-meetings-store/` and `examples-meetings-test/` hold real meeting notes.** Git ignores them. Never commit them, quote them in committed files, or publish them. Stage files by name, not with `git add -A`.
+- **Private data never enters git.** Keep real notes or documents only in folders that `.gitignore` lists; the `examples-meetings*/` names remain reserved for this. Never commit such data, quote it in committed files, or publish it. Stage files by name, not with `git add -A`.
 - **Results from private repositories are recorded as figures and patterns only:** no names, identifiers, field names or domain data.
 - **Agent tests run in a temporary folder outside the repository**, so test agents cannot read the design documents. They use only the tools the test allows.
 - **Docs use a formal, precise technical register,** with British spelling. Use the spec's terms: "entity", "alternative name", "relationship", "strikethrough". Check every figure against `docs/results.md`. Markdown tables are padded so their columns line up as plain text.
