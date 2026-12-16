@@ -72,7 +72,6 @@ These tests used Claude models and generated test data, and most conditions ran 
 | [docs/prior-art.md](docs/prior-art.md)                     | RelateDB, db.md, Basic Memory, IWE, the MCP memory server, Zep and others                          |
 | [docs/approach.md](docs/approach.md)                       | The design and the reasons for each choice                                                         |
 | [SPEC.md](SPEC.md)                                         | The format, exactly: one file, version 0.7                                                         |
-| [docs/spec-0.1.md](docs/spec-0.1.md)                       | Version 0.1 of the format, as tested in round 1                                                    |
 | [docs/tests.md](docs/tests.md)                             | How the design was tested                                                                          |
 | [docs/results.md](docs/results.md)                         | What the tests showed, round by round, and what changed                                            |
 | [seed/README.md](seed/README.md)                           | The file a new store starts from                                                                   |

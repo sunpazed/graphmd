@@ -6,6 +6,8 @@ What the tests in [tests.md](tests.md) showed, round by round, and what we chang
 
 ## Round 1: graphmd 0.1 against three other formats, 89 things
 
+This round tested version 0.1 of the format, which is kept in the git history: `git show 750a3d7:docs/spec-0.1.md`.
+
 ### Tests that need no agent
 
 | Check                                                          | Result                                                                                                                                                                                                                                                     |
