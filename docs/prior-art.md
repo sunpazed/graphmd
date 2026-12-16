@@ -1,6 +1,6 @@
 # Prior art
 
-What already exists, and what we take from each. Research done in December 2026.
+As of December 2026.
 
 ## Systems built for agent memory
 
