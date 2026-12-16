@@ -319,6 +319,13 @@ def main():
         assert build.make_key("snake_case tool") == "snake-case-tool" and build.make_key("_index") == "index"
         print("ok  index files start with _, continuation files, one-date facts and several other names")
 
+        # 16. Every store in examples/ passes the checker with no errors.
+        examples = os.path.join(HERE, "..", "examples")
+        stores = sorted(d for d in os.listdir(examples) if os.path.isdir(os.path.join(examples, d)))
+        for name in stores:
+            assert not errors(os.path.join(examples, name)), (name, errors(os.path.join(examples, name)))
+        print("ok  the example stores pass the checker: %s" % ", ".join(stores))
+
         # 13. The seed is the template in SPEC.md, word for word.
         with open(os.path.join(HERE, "..", "SPEC.md"), encoding="utf-8") as fh:
             spec = fh.read()

@@ -38,8 +38,9 @@ This page explains graphmd's syntax for people, with worked examples. It describ
   - [Other languages and scripts](#other-languages-and-scripts)
   - [Checking a store](#checking-a-store)
 - [Examples](#examples)
-  - [A team's memory](#a-teams-memory)
-  - [A personal memory](#a-personal-memory)
+  - [A team change](#a-team-change)
+  - [A family event](#a-family-event)
+  - [A correction and a source](#a-correction-and-a-source)
 
 ## Overview
 
@@ -509,76 +510,9 @@ A store can be checked by reading its files. In a valid store:
 
 ## Examples
 
-Two small stores, with every file in full. Between them they use every part of the syntax above. Both pass `tools/graphmd.py check` with no errors or warnings. In each README, one line stands in for the rules that a real store copies from the template at the end of [SPEC.md](../SPEC.md).
+Three small examples, each shortened from a store in the [examples](../examples/) folder. That folder has complete stores to read through: a team's memory, a personal memory, and a generated store of 89 things.
 
-### A team's memory
-
-What an engineering team knows about its people, teams and projects.
-
-```
-company-memory/
-  README.md
-  people/
-    _index.md
-    alice-chen.md
-    sam-patel.md
-    sammy.md
-    tomás-herrera.md
-  projects/
-    _index.md
-    eta-v2.md
-  teams/
-    _index.md
-    payments.md
-    platform.md
-    platform.member_of.md
-```
-
-`README.md`:
-
-```markdown
-# Company memory
-
-What the engineering team knows about its people, teams and projects. The team's agents keep it, and anyone on the team can read it.
-
-## How to read and change this store
-
-<The rules from the template at the end of SPEC.md, copied here.>
-
-## Types
-
-- `people/`: a person. Properties: `role`, `level` (junior, senior, lead), `title`.
-- `teams/`: a team. Properties: `chat`.
-- `projects/`: a piece of work with an end. Properties: `status` (planned, active, done), `source`.
-
-## Relationships
-
-- `member_of` `people/` -> `teams/`: is a member of the team. From the team: has member.
-- `reports_to` `people/` -> `people/`: reports to. From the manager: manages.
-- `works_on` `people/` -> `projects/`: works on the project. From the project: has contributor.
-- `owned_by` `projects/` -> `teams/`: is owned by the team. From the team: owns.
-- `works_with` `people/` <-> `people/`: works with.
-
-## Details
-
-- `role:` the job someone does there.
-
-## Index
-
-- `people/_index.md`
-- `projects/_index.md`
-- `teams/_index.md`
-```
-
-`people/_index.md`:
-
-```markdown
-# People
-
-- [[people/alice-chen]] Alice Chen = Ally: engineer on the Payments team.
-- [[people/sam-patel]] Sam Patel = Sammy = S. Patel: senior engineer.
-- [[people/tomás-herrera]] Tomás Herrera = Tom: head of the Platform team.
-```
+### A team change
 
 `people/sam-patel.md`:
 
@@ -587,67 +521,9 @@ What the engineering team knows about its people, teams and projects. The team's
 Senior engineer.
 
 - aka = Sammy
-- aka = S. Patel
-- ~~role: engineer~~ (2022-02-01/2024-09-30)
-- role: senior engineer (2024-10-01/..)
-- level: senior
-- title: Engineer (Platform)
-- member_of -> [[teams/platform]] (2024-10-01/..)
 - ~~member_of -> [[teams/payments]]~~ (2022-02-01/2024-09-30)
-- reports_to -> [[people/tomás-herrera]] (2024-10-01/..)
-- ~~reports_to -> [[people/alice-chen]]~~ (2024-10-01/.. ! entered for the wrong person)
-- works_on -> [[projects/eta-v2]] (2025-03/.., role: reviewer)
+- member_of -> [[teams/platform]] (2024-10-01/..)
 - works_with <-> [[people/alice-chen]] (2023-06-01/.., shared the ledger work)
-- Prefers questions in the team's chat channel.
-
-## Notes
-
-Sam moved to Platform to work on the services other teams share.
-```
-
-`people/alice-chen.md`:
-
-```markdown
-# Alice Chen
-Engineer on the Payments team.
-
-- aka = Ally
-- role: engineer
-- level: senior
-- member_of -> [[teams/payments]] (2023-06-01/2027-01-03)
-- member_of -> [[teams/platform]] (2027-01-04/..)
-- works_with <-> [[people/sam-patel]] (2023-06-01/.., shared the ledger work)
-- ~~reports_to <- [[people/sam-patel]]~~ (2024-10-01/.. ! entered for the wrong person)
-```
-
-`people/tomás-herrera.md`:
-
-```markdown
-# Tomás Herrera
-Head of the Platform team.
-
-- aka = Tom
-- role: head of team
-- level: lead
-- member_of -> [[teams/platform]] (2019/..)
-- ~~member_of -> [[teams/payments]]~~ (/2018-12-31)
-- reports_to <- [[people/sam-patel]] (2024-10-01/..)
-```
-
-`people/sammy.md`:
-
-```markdown
-# Sammy
-- same_as = [[people/sam-patel]]
-```
-
-`teams/_index.md`:
-
-```markdown
-# Teams
-
-- [[teams/payments]] Payments team = Pay team: billing, invoicing and the ledger.
-- [[teams/platform]] Platform team: shared services that other teams build on.
 ```
 
 `teams/payments.md`:
@@ -656,239 +532,13 @@ Head of the Platform team.
 # Payments team
 Billing, invoicing and the ledger.
 
-- aka = Pay team
 - chat: #team-payments
-- member_of <- [[people/alice-chen]] (2023-06-01/2027-01-03)
 - ~~member_of <- [[people/sam-patel]]~~ (2022-02-01/2024-09-30)
-- ~~member_of <- [[people/tomás-herrera]]~~ (/2018-12-31)
 ```
 
-`teams/platform.md`:
+Sam Patel, also called Sammy, was on the Payments team until 30 September 2024, and has been on the Platform team since 1 October 2024. Sam and Alice Chen have worked with each other since June 2023. The Payments team's file has the same struck-out line, so the team's past members can be read there, without a search.
 
-```markdown
-# Platform team
-Shared services that other teams build on.
-
-- chat: #team-platform
-- owned_by <- [[projects/eta-v2]]
-- [[teams/platform.member_of]]
-```
-
-`teams/platform.member_of.md`:
-
-```markdown
-# Platform team
-More member_of lines for [[teams/platform]].
-
-- member_of <- [[people/tomás-herrera]] (2019/..)
-- member_of <- [[people/sam-patel]] (2024-10-01/..)
-- member_of <- [[people/alice-chen]] (2027-01-04/..)
-```
-
-`projects/_index.md`:
-
-```markdown
-# Projects
-
-- [[projects/eta-v2]] ETA v2: the second version of the delivery time estimates.
-```
-
-`projects/eta-v2.md`:
-
-```markdown
-# ETA v2
-The second version of the delivery time estimates.
-
-- ~~status: planned~~ (2025-01/2025-02)
-- status: active (2025-03/..)
-- source: ../docs/eta-v2-design.md
-- source: ../docs/eta-v2-design.md#rollout-plan
-- owned_by -> [[teams/platform]]
-- works_on <- [[people/sam-patel]] (2025-03/.., role: reviewer)
-```
-
-What it shows:
-
-- **Facts that changed.** Sam's role and team changed on 1 October 2024. The old lines are struck out with their last day, in Sam's file and in the Payments team's file.
-- **A plan.** Alice moves from Payments to Platform in January 2027. Her Payments membership has an end date that has not come yet, and her Platform membership starts in the future. After 3 January 2027 the checker will warn that the Payments line has ended but is not struck out, which is the next change the store needs.
-- **Dates that are partly known.** Tomás joined Platform in 2019, so only the year is given. He left Payments on 31 December 2018, after joining on a day the store does not know: `(/2018-12-31)`. The project's status changed between months: `(2025-01/2025-02)`.
-- **A mistake kept as a record.** "Sam reports to Alice" was entered by mistake. It is struck out and marked `!`, with the reason, in both files.
-- **A relationship that reads the same both ways.** Sam and Alice work with each other: `<->` in both files, with the same remark.
-- **Details.** Sam is a reviewer on ETA v2: `role: reviewer`, a word the README lists under Details.
-- **Brackets that are part of the text.** Sam's title is "Engineer (Platform)".
-- **A note and free text.** "Prefers questions in the team's chat channel." is a note. The paragraph under `## Notes` is free text.
-- **Growing.** Each type's index is in its own `_index.md` file, and the Platform team's members are in a continuation file. A store this small would not need either; they are here to show the form.
-- **A merged thing.** `people/sammy.md` was a second file for Sam. It now points to `people/sam-patel` and has no index line, and Sam's file lists "Sammy" as another name.
-- **Files outside the store.** ETA v2 names its design document, and the section of it that holds the rollout plan.
-
-### A personal memory
-
-What an assistant knows about one person's family, friends and plans.
-
-```
-marco-memory/
-  README.md
-  events/
-    christmas-2026-in-porto.md
-  people/
-    bia.md
-    ines.md
-    inês-silva.md
-    joana-silva.md
-    marco.md
-  places/
-    alfama.md
-    lisbon.md
-    porto.md
-```
-
-`README.md`:
-
-```markdown
-# Marco's memory
-
-What Marco's assistant knows about his family, his friends and their plans. Marco reads it too.
-
-## How to read and change this store
-
-<The rules from the template at the end of SPEC.md, copied here.>
-
-## Types
-
-- `people/`: a person. Properties: `born`, `job`.
-- `places/`: a city, a district or a home.
-- `events/`: something that happens on given days. Properties: `dates`.
-
-## Relationships
-
-- `lives_in` `people/` -> `places/`: lives in. From the place: has resident.
-- `located_in` `places/` -> `places/`: is inside. From the larger place: contains.
-- `married_to` `people/` <-> `people/`: is married to.
-- `met` `people/` -> `people/`: met, on the day given. From the other person: was met by.
-- `hosts` `people/` -> `events/`: hosts the event. From the event: is hosted by.
-- `attends` `people/` -> `events/`: goes to the event. From the event: has guest.
-- `maybe_same_as` `people/` <-> `people/`: may be the same person, not yet confirmed.
-
-## Details
-
-- `told:` when, and from whom, the assistant learned the fact.
-
-## Index
-
-### people
-
-- [[people/bia]] Bia = Beatriz: Marco and Joana's daughter.
-- [[people/ines]] Ines: a friend from Marco's running club.
-- [[people/inês-silva]] Inês Silva: Joana's sister.
-- [[people/joana-silva]] Joana Silva = Jo: Marco's wife.
-- [[people/marco]] Marco: the person this store belongs to.
-
-### places
-
-- [[places/alfama]] Alfama: a district of Lisbon.
-- [[places/lisbon]] Lisbon: the capital of Portugal.
-- [[places/porto]] Porto: a city in the north of Portugal.
-
-### events
-
-- [[events/christmas-2026-in-porto]] Christmas 2026 in Porto: the family Christmas at Marco's flat.
-```
-
-`people/marco.md`:
-
-```markdown
-# Marco
-The person this store belongs to.
-
-- job: architect
-- ~~lives_in -> [[places/alfama]]~~ (2019/2025-02, told: Marco 2026-11-02)
-- lives_in -> [[places/porto]] (2025-03/.., told: Marco 2026-11-02)
-- married_to <-> [[people/joana-silva]] (2018-06-09/..)
-- met -> [[people/ines]] (2026-11-03, at the running club)
-- hosts -> [[events/christmas-2026-in-porto]]
-
-## Notes
-
-Marco wants a reminder a week before each family birthday.
-```
-
-`people/joana-silva.md`:
-
-```markdown
-# Joana Silva
-Marco's wife.
-
-- aka = Jo
-- job: nurse
-- married_to <-> [[people/marco]] (2018-06-09/..)
-- lives_in -> [[places/porto]] (2025-03/..)
-- attends -> [[events/christmas-2026-in-porto]]
-```
-
-`people/bia.md`:
-
-```markdown
-# Bia
-Marco and Joana's daughter.
-
-- = Beatriz
-- ~~born: 2021~~ (! wrong year, it was 2020)
-- born: 2020
-- lives_in -> [[places/porto]] (2025-03/..)
-- attends -> [[events/christmas-2026-in-porto]]
-```
-
-`people/inês-silva.md`:
-
-```markdown
-# Inês Silva
-Joana's sister.
-
-- lives_in -> [[places/porto]]
-- attends -> [[events/christmas-2026-in-porto]] (2026-12-24/)
-- maybe_same_as <-> [[people/ines]] (both are called Ines and live in Porto)
-```
-
-`people/ines.md`:
-
-```markdown
-# Ines
-A friend from Marco's running club.
-
-- met <- [[people/marco]] (2026-11-03, at the running club)
-- maybe_same_as <-> [[people/inês-silva]] (both are called Ines and live in Porto)
-```
-
-`places/alfama.md`:
-
-```markdown
-# Alfama
-A district of Lisbon.
-
-- located_in -> [[places/lisbon]]
-- ~~lives_in <- [[people/marco]]~~ (2019/2025-02, told: Marco 2026-11-02)
-```
-
-`places/lisbon.md`:
-
-```markdown
-# Lisbon
-The capital of Portugal.
-
-- located_in <- [[places/alfama]]
-```
-
-`places/porto.md`:
-
-```markdown
-# Porto
-A city in the north of Portugal.
-
-- lives_in <- [[people/marco]] (2025-03/.., told: Marco 2026-11-02)
-- lives_in <- [[people/joana-silva]] (2025-03/..)
-- lives_in <- [[people/bia]] (2025-03/..)
-- lives_in <- [[people/inês-silva]]
-```
+### A family event
 
 `events/christmas-2026-in-porto.md`:
 
@@ -898,19 +548,34 @@ The family Christmas at Marco's flat.
 
 - dates: 2026-12-23/2026-12-27
 - hosts <- [[people/marco]]
-- attends <- [[people/joana-silva]]
-- attends <- [[people/bia]]
 - attends <- [[people/inês-silva]] (2026-12-24/)
 ```
 
-What it shows:
+`people/marco.md`:
 
-- **The owner is a thing like any other.** Marco is known only by his first name, so his key is `people/marco`.
-- **Another name without a word.** Bia's file has `- = Beatriz`.
-- **A corrected value.** Bia's birth year was recorded as 2021 by mistake. It is struck out and marked `!`, and the right year is added.
-- **Something that happened on one day.** Marco met Ines at the running club on 3 November 2026. The fact is not struck out once the day has passed.
-- **An event with its own dates.** Christmas runs from 23 to 27 December, written on the event. Guests link to it without dates, except Inês, who arrives on the 24th and has not said when she will leave: `(2026-12-24/)`.
-- **Where a fact came from.** Marco's moves carry `told: Marco 2026-11-02`, a word the README lists under Details.
-- **Places inside places.** Marco lived in Alfama, which is in Lisbon. To answer "who has lived in Lisbon?", read Lisbon's file, follow its `<-` line to Alfama, and read Alfama's residents.
-- **Two people who may be the same.** Ines from the running club and Inês Silva are linked with `maybe_same_as` and the reason, until someone confirms it.
-- **The index in the README,** grouped by type, as in any small store, and keys that keep their accents: `people/inês-silva`.
+```markdown
+# Marco
+The person this store belongs to.
+
+- hosts -> [[events/christmas-2026-in-porto]]
+- met -> [[people/ines]] (2026-11-03, at the running club)
+```
+
+Christmas runs from 23 to 27 December, and Marco hosts it. Inês Silva arrives on the 24th and has not said when she will leave. Marco met Ines at the running club on 3 November 2026. That stays true, so it is never struck out.
+
+### A correction and a source
+
+`projects/eta-v2.md`:
+
+```markdown
+# ETA v2
+The second version of the delivery time estimates.
+
+- ~~status: planned~~ (2025-01/2025-02)
+- status: active (2025-03/..)
+- ~~owned_by -> [[teams/payments]]~~ (2025-01/.. ! entered for the wrong team)
+- owned_by -> [[teams/platform]]
+- source: ../docs/eta-v2-design.md#rollout-plan
+```
+
+ETA v2 was planned in January and February 2025, and has been active since March. It was recorded as owned by the Payments team by mistake; the Platform team owns it. The two team files hold the matching lines. The rollout plan is in one section of a design document outside the store.

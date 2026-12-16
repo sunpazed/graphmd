@@ -75,7 +75,7 @@ These tests used Claude models and generated test data, and most conditions ran 
 | [docs/tests.md](docs/tests.md)                             | How the design was tested                                                                          |
 | [docs/results.md](docs/results.md)                         | What the tests showed, round by round, and what changed                                            |
 | [seed/README.md](seed/README.md)                           | The file a new store starts from                                                                   |
-| [examples/larkspur/](examples/larkspur/)                   | An example store: 89 things and 252 relationships at a fictional company                           |
+| [examples/](examples/)                                     | Three example stores: a team's memory, a personal memory, and an 89-thing test store               |
 | [tools/graphmd.py](tools/graphmd.py)                       | Checker and repair tool (Python standard library only)                                             |
 | [tests/](tests/)                                           | Test world, format generators, questions, prompts and scoring scripts                              |
 | [docs/introducing-graphmd.md](docs/introducing-graphmd.md) | An introduction: overview, philosophy and results so far                                           |
