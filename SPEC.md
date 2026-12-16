@@ -4,8 +4,6 @@ Version 0.7, draft. This file is the whole specification. It needs no other file
 
 graphmd is a way to write a graph (entities, and named relationships between them) as a folder of plain text files. It is meant as long-term memory for AI agents, and as notes that people can read and edit.
 
-graphmd is to a graph database what Markdown is to a PDF. A PDF fixes exactly how a document looks, but needs software to make and to read. Markdown is a few conventions for plain text that people read as it is, and that programs can turn into other formats. In the same way, a graph database answers complex queries quickly, but needs software and keeps its data in a form people cannot read. graphmd is a few conventions for text files that people and agents read as they are, and that a program can load into a database if it is ever needed.
-
 ## Example
 
 Two files from a store about a company. `people/sam-patel.md`:
