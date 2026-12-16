@@ -67,8 +67,8 @@ Three symbols are new: the arrows `->` and `<-`, which show the direction of a r
 A store starts with one file, `README.md`, that holds:
 
 1. One sentence on what the store is about.
-2. The reading rules (about 10 lines).
-3. The writing rules (about 6 lines).
+2. The reading rules (about 15 lines).
+3. The writing rules (6 numbered rules).
 4. The types of thing, one per line, each with its folder.
 5. The relationship names, one per line, each with the types it connects and its meaning.
 6. The index: one line per thing, with its other names and a one-line summary.

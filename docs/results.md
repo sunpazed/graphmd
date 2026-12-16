@@ -531,7 +531,7 @@ Considered and not changed:
 - **Property values in index lines,** to make filtering cheaper. Rejected: a second copy of a value that changes is what caused most of the errors in this store.
 - **A rule for commas inside details.** Rejected: the writer rewords the comment instead.
 
-SPEC.md is now 370 lines.
+SPEC.md was then 370 lines.
 
 ## Version 0.6: relationships that read the same both ways
 
@@ -555,7 +555,7 @@ Its README line also uses `<->` between the types. Each line reads correctly in 
 
 **Checker.** It reads `<->`, checks that the other file has the same line, adds a missing one with `fix`, and warns when a relationship's arrow does not match its README line. Stores that wrote these relationships with `->` and `<-` still read correctly. A test covers each case.
 
-SPEC.md is now 381 lines.
+SPEC.md was then 381 lines.
 
 ## Version 0.7: index file names, events, continuation files and other names
 
@@ -571,7 +571,7 @@ Made on 2026-12-16, from five points an agent raised when it read the 0.6 spec. 
 
 Point 3 also found a bug in the checker: it treated any file whose name started with `index-`, such as `index-linked-bonds.md`, as part of the index, and ignored its facts. Only `_index-` followed by a number now counts. A folder that still has an `index.md` from before 0.7 is read as before, with a warning to rename it.
 
-The renaming changes the format, so this is version 0.7. A new tool test covers each change, and the generated test stores now use `_index` names. SPEC.md is now 382 lines.
+The renaming changes the format, so this is version 0.7. A new tool test covers each change, and the generated test stores now use `_index` names. SPEC.md was then 382 lines.
 
 ## A benchmark of a 0.7 store over a repository
 
@@ -615,7 +615,7 @@ Both reached the same core answer.
 
 **Not changed for now.** The other points were considered but not acted on: a thing for a concept that many files share, a date on each `source:` line to show when a value was copied, a checker warning for two things with the same name, separate names for the date something happened and the date it was recorded, and a line in the README saying what the store leaves out. Points 5 and 8 were mistakes by the build program, which the spec already covers.
 
-SPEC.md is now 383 lines.
+SPEC.md was then 383 lines.
 
 ## Two texts of the 0.7 spec, compared on a private repository
 
