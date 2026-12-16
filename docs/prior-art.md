@@ -1,5 +1,7 @@
 # Prior art
 
+[Main](../README.md) · [Syntax](syntax.md) · [Spec](../SPEC.md) · [Goals](goals.md) · [Approach](approach.md) · [Results](results.md) · Prior art · [License](../LICENSE)
+
 As of December 2026.
 
 ## Systems built for agent memory

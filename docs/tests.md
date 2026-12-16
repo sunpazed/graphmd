@@ -1,5 +1,7 @@
 # Tests
 
+[Main](../README.md) · [Syntax](syntax.md) · [Spec](../SPEC.md) · [Goals](goals.md) · [Approach](approach.md) · [Results](results.md) · [Prior art](prior-art.md) · [License](../LICENSE)
+
 How we test graphmd against the goals in [goals.md](goals.md). Results are in [results.md](results.md).
 
 ## Test data

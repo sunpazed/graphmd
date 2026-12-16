@@ -1,5 +1,7 @@
 # Approach
 
+[Main](../README.md) · [Syntax](syntax.md) · [Spec](../SPEC.md) · [Goals](goals.md) · Approach · [Results](results.md) · [Prior art](prior-art.md) · [License](../LICENSE)
+
 This document explains the design and why each choice was made. The exact rules are in [SPEC.md](../SPEC.md). How each choice was tested, and what changed as a result, is in [results.md](results.md).
 
 ## The main idea: the agent's file tools are the query engine

@@ -1,5 +1,7 @@
 # Results
 
+[Main](../README.md) · [Syntax](syntax.md) · [Spec](../SPEC.md) · [Goals](goals.md) · [Approach](approach.md) · Results · [Prior art](prior-art.md) · [License](../LICENSE)
+
 What the tests in [tests.md](tests.md) showed, round by round, and what we changed after each round. Raw agent answers are summarised here; the prompts are in [tests/prompts/](../tests/prompts/).
 
 "Agent tokens" is the figure the agent harness reports for a run. An agent that does nothing reports about 29,000, so the figure in brackets is the amount above that baseline. "Data read" is the tokens of stored files (or search output) the agent read, counted with `o200k_base`.

@@ -1,5 +1,7 @@
 # Goals and design parameters
 
+[Main](../README.md) · [Syntax](syntax.md) · [Spec](../SPEC.md) · Goals · [Approach](approach.md) · [Results](results.md) · [Prior art](prior-art.md) · [License](../LICENSE)
+
 ## The problem
 
 AI agents need memory that persists across sessions. Much of it concerns entities, their
