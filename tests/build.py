@@ -165,18 +165,18 @@ def gm_index_line(nid):
 
 
 GM1_CHANGES = [  # the seed's rules, changed for a store that writes each relationship once
-    ("- Every relationship is written in both files: with `->` in one and `<-` in the other, or with `<->` in both.\n",
-     "- Each relationship is written once, in the file of the entity it starts from. To find what links to an entity, "
+    ("- Every relationship appears at both endpoints: `->` and `<-`, or `<->` at both. The name, details and "
+     "strikethrough status match.\n",
+     "- Each relationship appears once, in the file of the entity it starts from. To find what links to an entity, "
      "search the store for its link, such as `[[teams/design]]`.\n"),
-    ("  - `- member_of <- [[people/ada-park]]` is a relationship from another entity to this entity. In `teams/design.md` "
-     "it means \"Ada Park is a member of the design team\".\n", ""),
-    ("  - `- works_with <-> [[people/inês-silva]]` is a relationship that reads the same both ways.\n", ""),
-    ("2. To add a relationship, add the `->` line to the file of the entity it starts from, and the matching `<-` line to "
-     "the other file. The two lines are the same except for the arrow and the link. If the relationship reads the "
-     "same both ways, add a `<->` line to both files.",
-     "2. To add a relationship, add a `->` line to the file of the entity it starts from."),
-    (", in both files. Then add the new fact.", ". Then add the new fact."),
-    ("at the end of its brackets, in both files:", "at the end of its brackets:"),
+    ("  - `- member_of <- [[people/ada-park]]`: relationship from the linked entity to this entity. In "
+     "`teams/design.md`, Ada belongs to Design.\n", ""),
+    ("  - `- works_with <-> [[people/inês-silva]]`: relationship with the same meaning both ways.\n", ""),
+    ("2. Add relationships at both endpoints with opposite arrows, or `<->` at both for symmetric relationships. Keep "
+     "the name, details and strikethrough identical. Complete both edits before unrelated work.",
+     "2. Add a relationship as a `->` line in the file of the entity it starts from."),
+    (" For relationships, update both endpoints. Add a replacement fact if applicable.", " Add a replacement fact if applicable."),
+    (" Update both endpoints for relationships; add the correct fact when known.", " Add the correct fact when known."),
 ]
 
 

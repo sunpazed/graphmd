@@ -4,7 +4,7 @@ Main · [Syntax](syntax.md) · [Spec](../SPEC.md) · [Goals](goals.md) · [Appro
 
 ## Get it
 
-[SPEC.md](../SPEC.md): version 0.7, draft, December 2026. One file of about 390 lines, about 7,700 tokens.
+[SPEC.md](../SPEC.md): version 0.7, draft, December 2026. One file of about 460 lines, about 6,900 tokens.
 
 ## Introduction
 
@@ -118,7 +118,7 @@ graphmd defines no reserved vocabulary. All type, property, relationship, and de
 ### The cost of using a graph
 
 - **Storage overhead.** Recording each relationship in both participating files increases storage requirements. In testing, a graphmd store was 1.26 times the size of the equivalent data in JSON Lines.
-- **Reading the rules.** An agent reads the store's README at the beginning of each session, consuming approximately 900 tokens of rules, plus the index. The read costs reported above include this overhead. The full specification, approximately 7,700 tokens, is only needed when creating a store from scratch.
+- **Reading the rules.** An agent reads the store's README at the beginning of each session, consuming approximately 960 tokens of rules, plus the index. The read costs reported above include this overhead. The full specification, approximately 6,900 tokens, is only needed when creating a store from scratch.
 - **Two edits per relationship change.** Creating or ending a relationship requires updating two files. If a writer omits one update, the store becomes inconsistent until the discrepancy is detected and corrected.
 - **Initial construction can be slow.** In testing, one agent took 38 minutes and 366 file writes to construct a store from two days of meeting summaries. The resulting store contained 1.77 times as many words as the original summaries, partly because the agent retained portions of the original prose as notes.
 - **No query language.** Agents plan and execute queries through file reads and relationship traversal. A query such as "Find every service with a given property" requires reading every entity file of that type.

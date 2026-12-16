@@ -51,14 +51,21 @@ INDEX_RE = re.compile(r"^- " + LINK + r"\s*(?P<rest>.*)$")
 TYPE_DECL_RE = re.compile(r"^- `(?P<folder>[^`/]+)/`:?\s*(?P<desc>.*)$")
 REL_DECL_RE = re.compile(r"^- `(?P<rel>[^`/]+)`(?P<rest>.*)$")
 DETAIL_DECL_RE = re.compile(r"^- `(?P<key>[^`/]+):`\s*(?P<desc>.*)$")                  # - `told:` when we learned it
-REL_ENDS_RE = re.compile(r"^\s*(?P<src>(?:`[^`/]+/`[\s,]*)+)(?P<arrow><->|->)\s*(?P<dst>(?:`[^`/]+/`[\s,]*)+)")
-FOLDER_RE = re.compile(r"`([^`/]+)/`")
+SIDE = r"(?:`[^`]+/`[\s,]*)+"     # `services/` `datastores/`, or leniently `services/ datastores/`
+REL_ENDS_RE = re.compile(r"^\s*(?P<src>%s)(?P<arrow><->|->)\s*(?P<dst>%s)" % (SIDE, SIDE))
 POINTER_RE = re.compile(r"^- `(?P<target>[^`]+\.md)`")                          # - `people/_index.md`
 PART_RE = re.compile(r"^- `(?P<file>[^`]+/_?index-\d+\.md)`\s*(?P<target>\S*)")  # - `people/_index-2.md` hannah-brooks
 INDEX_FILE_RE = re.compile(r"^_?index(?:-\d+)?\.md$")    # _index.md, _index-2.md; before 0.7, index.md and index-2.md
 OTHER_NAME_RE = re.compile(r"^- (?P<name>.+?) = " + LINK + r"\s*$")              # - Ally = [[people/alice-chen]]
 
 THING_LINES = 80
+
+
+def side_folders(side):
+    """The folders on one side of a relationship's declaration, and whether any backticks hold more than one."""
+    groups = re.findall(r"`([^`]+)`", side)
+    folders = [word[:-1] for group in groups for word in group.split() if word.endswith("/")]
+    return folders, any(len(group.split()) > 1 for group in groups)
 
 
 def nfc(text):
@@ -316,8 +323,11 @@ class Store:
                     self.rels[rel] = m.group("rest")
                     ends = REL_ENDS_RE.match(m.group("rest"))
                     if ends:
-                        self.rel_ends[rel] = (set(map(nfc, FOLDER_RE.findall(ends.group("src")))),
-                                              set(map(nfc, FOLDER_RE.findall(ends.group("dst")))))
+                        (src, joined_src), (dst, joined_dst) = side_folders(ends.group("src")), side_folders(ends.group("dst"))
+                        self.rel_ends[rel] = (set(map(nfc, src)), set(map(nfc, dst)))
+                        if joined_src or joined_dst:
+                            self.problem("warning", os.path.relpath(path, self.root), i,
+                                         "put each folder in its own backticks: `a/` `b/`, not `a/ b/`")
                         if ends.group("arrow") == "<->":
                             self.symmetric.add(rel)
                     continue

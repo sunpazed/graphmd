@@ -32,9 +32,9 @@ def use(style):
     build._KEYS.clear()
 
 
-TEMPLATE_KEY_RULE = ("Its file name is its name in lower case, with `-` in place of spaces, `_`, dots and the characters "
-                     "`/ \\ : * ? \" < > |`, and without other punctuation. Keep accents and letters of other scripts: "
-                     "Ada Park is `people/ada-park.md` and Inês Silva is `people/inês-silva.md`.")
+TEMPLATE_KEY_RULE = ("Use a lowercase filename, replacing spaces, `_`, `.`, and `/ \\ : * ? \" < > |` with `-`; collapse "
+                     "consecutive hyphens and remove other punctuation. Preserve accents and scripts: `people/ada-park.md`, "
+                     "`people/inês-silva.md`.")
 KEY_RULES = {  # each store's README states its own option, with names that are not in the store
     "A": "Its file name is its name in lower case with `-` for spaces. Keep accents, and keep letters of other "
          "scripts as they are: Ana Gómez is `people/ana-gómez.md` and 山本一郎 is `people/山本一郎.md`.",

@@ -326,10 +326,31 @@ def main():
             assert not errors(os.path.join(examples, name)), (name, errors(os.path.join(examples, name)))
         print("ok  the example stores pass the checker: %s" % ", ".join(stores))
 
+        # 17. Several folders inside one pair of backticks: read leniently, with a warning.
+        root9 = os.path.join(tmp, "joined-folders")
+        for folder in ("people", "teams"):
+            os.makedirs(os.path.join(root9, folder))
+        readme = open(os.path.join(HERE, "..", "seed", "README.md"), encoding="utf-8").read()
+        declared = "- `works_with` `people/` <-> `people/`: works with."
+        assert declared in readme
+        files = {
+            "README.md": readme.replace(declared, "- `works_with` `people/ teams/` <-> `people/ teams/`: works with.")
+            + "\n### people\n\n- [[people/ada-park]] Ada Park: designer.\n\n### teams\n\n- [[teams/design]] Design: a team.\n",
+            "people/ada-park.md": "# Ada Park\nDesigner.\n\n- works_with <-> [[teams/design]]\n",
+            "teams/design.md": "# Design\nA team.\n\n- works_with <-> [[people/ada-park]]\n"}
+        for name, text in files.items():
+            with open(os.path.join(root9, name), "w", encoding="utf-8") as fh:
+                fh.write(text)
+        store = graphmd.Store(root9)
+        assert store.rel_ends["works_with"] == ({"people", "teams"}, {"people", "teams"}), store.rel_ends
+        probs = store.check()
+        assert not [p for p in probs if p[0] == "error"] and any("own backticks" in p[3] for p in probs), probs
+        print("ok  several folders in one pair of backticks are read, with a warning")
+
         # 13. The seed is the template in SPEC.md, word for word.
         with open(os.path.join(HERE, "..", "SPEC.md"), encoding="utf-8") as fh:
             spec = fh.read()
-        template = spec[spec.index("```markdown\n# <Name of this store>") + len("```markdown\n"):]
+        template = spec[spec.index("```markdown\n# <") + len("```markdown\n"):]  # the template is the block after "Starting a store"
         template = template[:template.index("\n```")] + "\n"
         assert "".join(read(os.path.join(HERE, "..", "seed", "README.md"))) and \
             open(os.path.join(HERE, "..", "seed", "README.md"), encoding="utf-8").read() == template, \

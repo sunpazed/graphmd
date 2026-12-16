@@ -499,7 +499,7 @@ A graphmd link references an entity within the store. To reference an external f
 - source: ../docs/billing-runbook.md#how-to-restart-it
 ```
 
-The second example references a specific section within the external file. The section identifier follows `#` and consists of the heading converted to lowercase, with words separated by hyphens.
+The second example references a specific section within the external file. The section identifier follows `#` and is the heading as GitHub writes it: lowercase, with punctuation other than `-` and `_` removed and each space replaced by a hyphen. Unlike keys, consecutive hyphens are not collapsed, so `## Step 2 — Restart the service` becomes `#step-2--restart-the-service`.
 
 A store that represents a graph over existing documents can use a `source:` property on each entity to reference its corresponding document. The graph provides structured information and relationships, while the original document remains the full record.
 

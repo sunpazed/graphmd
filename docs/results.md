@@ -616,3 +616,38 @@ Both reached the same core answer.
 **Not changed for now.** The other points were considered but not acted on: a thing for a concept that many files share, a date on each `source:` line to show when a value was copied, a checker warning for two things with the same name, separate names for the date something happened and the date it was recorded, and a line in the README saying what the store leaves out. Points 5 and 8 were mistakes by the build program, which the spec already covers.
 
 SPEC.md is now 383 lines.
+
+## Two texts of the 0.7 spec, compared on a private repository
+
+Run on 2026-12-16 by another agent session, and reported as figures and patterns only. The repository is private, so this section names none of its content.
+
+**Setup.** Two texts of version 0.7 with the same rules: the SPEC.md of the time, and a rewrite of it in a more formal register, about 20% shorter (28 KB against 36 KB). Each was given, renamed SPEC.md, to a Haiku agent in its own workspace, with a copy of a repository of 176 markdown and YAML files: findings with front matter, taxonomy files that link to each other, knowledge notes, a file of numbered requests and reference documents. Each agent built a store that maps the repository, with `source:` lines, and checked it against "Rules a valid store follows". A new Haiku agent then answered 18 questions from each store alone, scored against a key written from the sources. There was one build and one query run per text. The transcripts show that neither agent read the other workspace.
+
+| Measure                                    | Text of the time                     | Rewrite                              |
+| ------------------------------------------ | ------------------------------------ | ------------------------------------ |
+| Build                                      | 10.4 min, 306k tokens, 52 tool calls | 11.6 min, 306k tokens, 57 tool calls |
+| Entities and types                         | 219 and 12                           | 221 and 12                           |
+| Relationships, both ends written           | 702                                  | 616                                  |
+| Relationship names                         | 9                                    | 15                                   |
+| Source files with a `source:` line         | 175 of 175                           | 175 of 175                           |
+| Errors from a strict validator, as written | 1,288, from one formatting choice    | 0                                    |
+| Section links that resolve on GitHub       | 26 of 26                             | 0 of 26                              |
+| Questions answered, of 18                  | 16.8                                 | 17.8                                 |
+| Query cost                                 | 72 s, 124k tokens                    | 81 s, 137k tokens                    |
+
+Both query agents correctly answered "none" to the question that had no answer.
+
+**What it shows.** Both texts led Haiku to a complete store. With one run each, most of the one-point difference in answers comes from the build programs the two agents wrote, not from the texts. One difference does come from the wording. The rewrite described a section link as "the lowercase heading with hyphens between words", and its builder collapsed repeated hyphens, so all 26 links pointed nowhere. The text of the time said "as Markdown viewers such as GitHub write it", and its builder got every link right.
+
+| #   | Finding                                                                                                                   | Change                                                                                                                          |
+| --- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | A section link needs GitHub's rule, in which hyphens are not collapsed                                                    | The rule is spelt out, with an example                                                                                          |
+| 2   | A builder put several folders inside one pair of backticks, and a strict validator read only one folder: all 1,288 errors | The spec says to put each folder in its own backticks. The checker reads both forms and warns about the joined one              |
+| 3   | One builder cut names and keys at 72 characters; the other used the sources' identifiers as keys                          | None: keys are still made from names                                                                                            |
+| 4   | A source used one identifier for two different items, and one builder merged them                                         | The map section says to make two entities and record the clash in both                                                          |
+| 5   | One builder put two kinds of link that the source kept apart under one name, which cost an answer                         | The map section says to give each kind of link its own relationship name                                                        |
+| 6   | Both builders left out a link because its target was known only by an alternative name                                    | The spec and the template say to look up alternative names in the index before adding an entity or deciding that one is missing |
+
+Other errors came from the build programs, not the texts: a ticket key taken from the first number in a text, the reason a request was closed left out, and a customer link missed because one file kept it in a different front-matter field.
+
+**Change.** The rewrite replaced SPEC.md as the 0.7 text, with changes 1, 2, 4, 5 and 6. The format did not change. SPEC.md is now 456 lines and about 6,900 tokens, against 7,650. The template's rules are about 960 tokens, against 920, because they now also cover redirects, details, brackets, renaming and the lookup in change 6. The Haiku tests of the example stores were not rerun on the new template.
