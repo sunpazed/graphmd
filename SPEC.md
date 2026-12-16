@@ -214,7 +214,8 @@ A store can be a map over files kept elsewhere, such as the documents in a repos
 1. **Copy a value only if readers will look for it, compare it or filter by it.** Read the text and comments around it first. Copy its unit, qualifier and dates with it, as details: `- users: 4000 (unit: monthly active)`, `- status: fixed (2026-07-23/.., scope: first release only)`. If a value cannot be copied with its meaning, leave it in the file.
 2. **Reword a copied comment so that it reads as a short detail.** Details are separated by `, `, so a detail's value cannot contain one.
 3. **Several files about one thing make one thing,** with a `source:` line for each file.
-4. **Keep the store in step with the files.** When a file changes, change its thing in the same edit. A program that compares the store's values with the files can find the ones that differ.
+4. **Point to the section that holds the detail** when one part of a long file answers questions the store does not: `- source: ../findings/login-failures.md#how-to-detect-it`. After `#` comes the section's heading in lower case, with `-` between the words, as Markdown viewers such as GitHub write it. A reader opens the file and reads only that section.
+5. **Keep the store in step with the files.** When a file changes, change its thing in the same edit. A program that compares the store's values with the files can find the ones that differ.
 
 ## Working with basic tools
 

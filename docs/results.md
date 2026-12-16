@@ -570,3 +570,47 @@ Made on 2026-12-16, from five points an agent raised when it read the 0.6 spec. 
 Point 3 also found a bug in the checker: it treated any file whose name started with `index-`, such as `index-linked-bonds.md`, as part of the index, and ignored its facts. Only `_index-` followed by a number now counts. A folder that still has an `index.md` from before 0.7 is read as before, with a warning to rename it.
 
 The renaming changes the format, so this is version 0.7. A new tool test covers each change, and the generated test stores now use `_index` names. SPEC.md is now 382 lines.
+
+## A benchmark of a 0.7 store over a repository
+
+Run on 2026-12-16 by another agent session, and reported to us as patterns only. The repository's content is private, so this section names no types, fields or figures from it.
+
+**Setup.** A program built a 0.7 store of about 320 files from an internal repository of markdown notes, YAML files and agent instructions, with about a dozen types. Each thing has a `source:` line naming its file. The question was "What does this repository know about a given symptom?", where about 30 notes each cover part of the symptom.
+
+- **Agent G** started at the store's README and followed links. It could open a source file, but had to log why.
+- **Agent N** could not use the store. It used grep and an older database index of the repository.
+- Both used the same model and report template, and ran once each, so the numbers below are only a guide.
+
+| Agent              | Tool calls                          | Tokens | Time    |
+| ------------------ | ----------------------------------- | -----: | ------- |
+| G, using the store | 45 (22 in the store, 22 outside it) |   238k | 8.6 min |
+| N, using grep      | 57                                  |   295k | 7.9 min |
+
+Both reached the same core answer.
+
+**What worked:**
+
+- The type index files, with a one-line summary per thing, led G to about 25 relevant things in 3 reads.
+- Typed relationships led G to 8 related things, in three types, that N never reached.
+- Other names linked readable names to the identifiers the repository uses.
+- The checker found no errors, and the things' values matched their sources in 5 of 5 spot checks.
+
+**What did not:**
+
+1. Nothing had the symptom's everyday name, as a thing or as another name. In practice G found the relevant things with a search inside the store.
+2. Things held summaries and links, but not the facts needed to answer "how is this detected or investigated?". Every such answer needed a source file, which is why G left the store 22 times.
+3. Two summaries kept figures that their source files had since corrected, and nothing in the store showed it.
+4. One thing had no relationships, because its source used field names the build program did not read.
+5. Links were marked as inferred inconsistently, against the store's own README.
+6. One real thing had two keys. Some things linked to one and some to the other.
+7. Titles held the date something happened, while the date property held the date it was recorded.
+8. One thing had a different type from its source.
+9. Two source folders were not loaded, and the README did not say so. They held the investigation method and the evidence behind the most important caveat. G missed both; N found them.
+
+**Conclusion.** The store worked as an index to the source files, not a replacement for them. It found related things with fewer tool calls and fewer tokens, but could not answer questions about method on its own.
+
+**Change.** Point 2: a `source:` line can now point to one section of a file, such as `- source: ../findings/login-failures.md#how-to-detect-it`, so a reader opens the file and reads only the part it needs. This is a property value, not new syntax, so the version stays 0.7.
+
+**Not changed for now.** The other points were considered but not acted on: a thing for a concept that many files share, a date on each `source:` line to show when a value was copied, a checker warning for two things with the same name, separate names for the date something happened and the date it was recorded, and a line in the README saying what the store leaves out. Points 5 and 8 were mistakes by the build program, which the spec already covers.
+
+SPEC.md is now 383 lines.
