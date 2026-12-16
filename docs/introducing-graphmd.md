@@ -4,7 +4,7 @@ Main · [Spec](../SPEC.md) · [Goals](goals.md) · [Approach](approach.md) · [R
 
 ## Get it
 
-[SPEC.md](../SPEC.md): version 0.7, draft, December 2026. One file of about 380 lines.
+[SPEC.md](../SPEC.md): version 0.7, draft, December 2026. One file of about 380 lines, about 7,600 tokens.
 
 ## Introduction
 
@@ -63,6 +63,7 @@ graphmd is free software, available under the terms of a BSD-style open source l
 ### What it costs
 
 - **Space.** Writing each relationship twice makes a store 1.26 times the size of the same facts in JSON lines.
+- **Reading the rules.** An agent reads the store's README at the start of each session: about 850 tokens of rules, plus the index. The read costs above include this. The full spec, about 7,600 tokens, is needed only to build a store from nothing.
 - **Two edits per change.** Every new or ended relationship changes two files. If a writer forgets one, the store disagrees with itself until the checker finds it.
 - **Building from raw notes is slow.** One agent took 38 minutes and 366 file writes to turn two days of meeting summaries into a store. The store had 1.77 times the words of the summaries, partly because the builder copied prose into notes.
 - **Small sources do not need it.** When everything fits in one reading, an agent can read the source directly. Agents that read every one of the two days of meeting summaries answered all 12 test questions. Agents using the store got 10 or 11 right and the rest partly right, while reading half as much.
