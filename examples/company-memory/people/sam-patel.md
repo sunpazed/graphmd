@@ -6,7 +6,7 @@ Senior engineer.
 - ~~role: engineer~~ (2022-02-01/2024-09-30)
 - role: senior engineer (2024-10-01/..)
 - level: senior
-- title: Engineer (Platform)
+- desk: Floor 3 (east wing)
 - member_of -> [[teams/platform]] (2024-10-01/..)
 - ~~member_of -> [[teams/payments]]~~ (2022-02-01/2024-09-30)
 - reports_to -> [[people/tomás-herrera]] (2024-10-01/..)

@@ -8,11 +8,12 @@ What Marco's personal assistant knows about Marco's family, friends, health and 
 - `[[people/ada-park]]` is a link to that file.
 - To find a thing, make its key from its name and type (rule 5 below) and open the file. Use the index only when that file does not exist, or when you only have another name for the thing.
 - Each line that starts with `- `, above a file's first `## ` heading, is one fact:
-  - `- role: designer` is a property.
-  - `- aka = Ada` is another name for the thing.
+  - `- role: designer` is a property. A property such as `- source: ../docs/plan.md` names a file outside the store; the path starts from this store's folder.
+  - `- aka = Ada` is another name for the thing. The word before `=` is optional: `- = Ada`.
   - `- member_of -> [[teams/design]]` is a relationship from this thing to another thing.
   - `- member_of <- [[people/ada-park]]` is a relationship from another thing to this thing. In `teams/design.md` it means "Ada Park is a member of the design team".
   - `- works_with <-> [[people/inês-silva]]` is a relationship that reads the same both ways.
+  - `- [[teams/design.member_of]]` means more of this thing's facts are in that file. Read them as part of this file.
 - Every relationship is written in both files: with `->` in one and `<-` in the other, or with `<->` in both.
 - Brackets at the end of a fact give details: when it was true, and anything else about it, like `(2023-06-01/.., role: lead)`. Dates are optional. `(2023-06-01/2024-09-30)` means true from the first day to the last, both included. `(2023-06-01/..)` means true from that day on, with no end planned. An empty side means a day that is not known: `(2023-06-01/)` means it ends, or ended, on a day that is not known. A single date, like `(2026-11-03)`, means it happened on that day.
 - A fact that is not struck out is true now, or from its start date if that is in the future. A struck-out fact, `~~like this~~`, is no longer true. If its brackets hold `!`, it was never true, and the text after `!` says why.

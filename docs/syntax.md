@@ -266,10 +266,10 @@ Details are separated by `, `, so a detail's value cannot contain one. Reword it
 On a line that is not a relationship, brackets hold details only if everything in them is a date, a word with a value, or `!`. Otherwise they are part of the line:
 
 ```
-- title: Engineer (Payments)
+- desk: Floor 3 (east wing)
 ```
 
-Sam's title is "Engineer (Payments)".
+Sam's desk is "Floor 3 (east wing)".
 
 ## History
 
