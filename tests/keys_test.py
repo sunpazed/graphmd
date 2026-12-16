@@ -60,7 +60,7 @@ def build_all(out_dir):
         with open(readme, "w", encoding="utf-8") as fh:
             fh.write(text.replace(TEMPLATE_KEY_RULE, KEY_RULES[style]))
         problems = graphmd.Store(root, keys_world.TODAY).check()
-        print("%s  %s  %d things, %d problems" % (style, root, len(keys_world.N), len(problems)))
+        print("%s  %s  %d entities, %d problems" % (style, root, len(keys_world.N), len(problems)))
 
 
 def prompt(kind, root):
@@ -149,7 +149,7 @@ def score(root, style):
     print("Checker: %d errors (%d broken links), %d warnings" % (len(errors), len(broken), len(problems) - len(errors)))
     for level, where, line_no, msg in problems[:15]:
         print("  %s %s:%s %s" % (level, where, line_no, msg))
-    print("\nScore: %d / %d facts; %d / %d keys; %d duplicate things; %d broken links; %d checker errors; "
+    print("\nScore: %d / %d facts; %d / %d keys; %d duplicate entities; %d broken links; %d checker errors; "
           "%d unrelated facts changed" % (passed, total, key_ok, len(keys_world.NEW_KEYS), len(dupes), len(broken),
                                           len(errors), len(lost)))
 

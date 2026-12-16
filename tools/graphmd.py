@@ -2,12 +2,12 @@
 """graphmd: parse, check and repair a graphmd store (format version 0.7, see SPEC.md).
 
 A store is a folder with a README.md (rules, types, relationship names, index)
-and one markdown file per thing, at <type-folder>/<key>.md.
+and one markdown file per entity, at <type-folder>/<key>.md.
 
 Usage:
   graphmd.py check <store>            report problems (exit 1 on errors)
-  graphmd.py stats <store>            counts of things, facts and relationships
-  graphmd.py show <store> <key>       facts about one thing, both directions
+  graphmd.py stats <store>            counts of entities, facts and relationships
+  graphmd.py show <store> <key>       facts about one entity, both directions
   graphmd.py fix <store>              add missing mirror lines and index lines
 
 Options:
@@ -66,10 +66,10 @@ def nfc(text):
 
 
 class Fact:
-    """One `- ` line in a thing's file.
+    """One `- ` line in an entity's file.
 
-    kind is one of: edge (relationship), name (another name), same_as (merged
-    into the linked thing), cont (more facts in the linked file), prop, note."""
+    kind is one of: edge (relationship), name (an alternative name), same_as (merged
+    into the linked entity), cont (more facts in the linked file), prop, note."""
 
     def __init__(self, node, line_no, text, path=None):
         self.node = node
@@ -246,7 +246,7 @@ class Store:
         self.detail_keys = {}    # key used in details -> description (optional in a README)
         self.index = {}          # key -> (file, line_no, text after the link)
         self.index_files = []
-        self.files = {}          # key -> path, for things and continuation files
+        self.files = {}          # key -> path, for entities and continuation files
         self.problems = []
         self._load()
 
@@ -373,7 +373,7 @@ class Store:
     def edges(self, include_ended=True):
         """Relationships as (src, rel, dst, fact), read from the `->` lines.
 
-        A `<->` line reads the same both ways; each file's line gives the link from that thing."""
+        A `<->` line reads the same both ways; each file's line gives the link from that entity."""
         for node in self.nodes.values():
             for f in node.facts:
                 if f.kind == "edge" and f.arrow in ("->", "<->") and (include_ended or f.current):
@@ -496,7 +496,7 @@ class Store:
                 self.problem("error", "", 0, "keys differ only in case: %s" % ", ".join(sorted(keys)))
         for name, ids in names.items():
             if len(set(ids)) > 1:
-                self.problem("warning", "", 0, "other name '%s' is used by %s" % (name, ", ".join(sorted(set(ids)))))
+                self.problem("warning", "", 0, "alternative name '%s' is used by %s" % (name, ", ".join(sorted(set(ids)))))
         return self.problems
 
     def _check_dates(self, f, where):
@@ -538,12 +538,12 @@ class Store:
         return changes
 
     def _add_to_index(self, node):
-        """Add an index line for a thing in the file where this store keeps its type's index.
+        """Add an index line for an entity in the file where this store keeps its type's index.
 
         - Small store: under the `### <folder>` heading in README.md, added if missing.
         - Index split by type: in `<folder>/_index.md`, created (with a line in README.md) if missing.
         - Index split into parts: in the part whose first key comes at or before this key.
-          Other names also go in `<folder>/_index.md`.
+          Alternative names also go in `<folder>/_index.md`.
         A folder that still has an `index.md` from before 0.7 keeps using it.
         Returns the file changed and the line added."""
         folder, name = node.id.split("/", 1)
@@ -614,7 +614,7 @@ def append_fact(path, line):
 
 def new_index_file(path, folder):
     with open(path, "w", encoding="utf-8") as fh:
-        fh.write("# %s\n\nEvery thing in `%s/`, one per line: link, name, other names and summary.\n" % (folder, folder))
+        fh.write("# %s\n\nEvery entity in `%s/`, one per line: link, name, alternative names and summary.\n" % (folder, folder))
 
 
 def insert_sorted(path, line, key, pattern, sub=None):
@@ -668,12 +668,12 @@ def main(argv):
             loc = "%s:%d" % (where, line_no) if line_no else where
             print("%-7s %s  %s" % (level, loc, msg))
         errors = sum(1 for p in problems if p[0] == "error")
-        print("%d errors, %d warnings, %d things" % (errors, len(problems) - errors, len(store.nodes)))
+        print("%d errors, %d warnings, %d entities" % (errors, len(problems) - errors, len(store.nodes)))
         return 1 if errors else 0
     if cmd == "stats":
         # A <-> link has a line in each file but is one relationship.
         edges = [e for e in store.edges() if e[3].arrow != "<->" or e[0] <= e[2]]
-        print("things: %d" % len(store.nodes))
+        print("entities: %d" % len(store.nodes))
         print("relationships: %d (%d current)" % (len(edges), sum(1 for e in edges if e[3].current)))
         print("properties: %d" % sum(1 for n in store.nodes.values() for f in n.facts if f.kind == "prop"))
         by_rel = defaultdict(int)
@@ -685,7 +685,7 @@ def main(argv):
     if cmd == "show":
         node = store.nodes.get(nfc(argv[3]))
         if not node:
-            print("no such thing: %s" % argv[3])
+            print("no such entity: %s" % argv[3])
             return 1
         print("# %s  (%s)" % (node.title, node.id))
         for r, d, f in store.out(node.id, current=False):

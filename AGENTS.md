@@ -4,7 +4,7 @@
 
 Read the store's `README.md` first. It holds the rules for reading and changing the store, its types and relationship names, and its index. The full format is in [SPEC.md](SPEC.md).
 
-- To find a thing, make its key from its name and open the file. Use the index when that file does not exist, or when you only have another name.
+- To find an entity, make its key from its name and open the file. Use the index when that file does not exist, or when you only have an alternative name.
 - Write every relationship in both files, with `->` in one and `<-` in the other, and the same details. A relationship that reads the same both ways has `<->` in both.
 - Never delete a fact. Strike it out and add its end date, or `! <reason>` if it was never true.
 - If you can run commands, check the store afterwards with `python3 tools/graphmd.py check <store>`.

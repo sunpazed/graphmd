@@ -10,7 +10,7 @@ Main · [Syntax](syntax.md) · [Spec](../SPEC.md) · [Goals](goals.md) · [Appro
 
 graphmd is a plain text format for representing a graph as a directory of files. It is designed to serve as long-term memory for AI agents while remaining accessible to people who want to read, understand, and edit its contents.
 
-graphmd consists of two things:
+graphmd consists of two parts:
 
 1. A plain text format for representing entities, named relationships between them, and the periods during which facts are true.
 2. A concise set of rules, included in every store, that enables agents to read and modify the graph using only standard file operations.
@@ -144,15 +144,15 @@ It is less suitable for:
 
 The following comparison places graphmd alongside other common approaches to storing agent memory:
 
-|                                                      | graphmd                                 | Graph database                    | One JSON lines file                      | Folder of prose notes           |
-| ---------------------------------------------------- | --------------------------------------- | --------------------------------- | ---------------------------------------- | ------------------------------- |
-| People can read and edit it                          | Yes, in any text editor                 | No, it needs its own software     | With difficulty: one long line per entry | Yes                             |
-| Needs software to use                                | No                                      | Yes, a server or library          | No                                       | No                              |
-| Find what links to a thing, with file reads only     | One read                                | Not possible without its software | Read the whole file                      | Read every note                 |
-| Records when each fact was true                      | Yes                                     | Only if the design adds it        | Not on relationships                     | Only in prose                   |
-| Stored data read per set of questions, at 901 things | About 5,000 tokens                      | Not tested                        | About 107,000 tokens                     | About 80,000 tokens (estimated) |
-| Size, against JSON lines                             | 1.26 times                              | Not tested                        | 1                                        | 0.72 times                      |
-| Complex queries                                      | Planned by the agent, one read per step | One query                         | Read everything                          | Read everything                 |
+|                                                        | graphmd                                 | Graph database                    | One JSON lines file                      | Folder of prose notes           |
+| ------------------------------------------------------ | --------------------------------------- | --------------------------------- | ---------------------------------------- | ------------------------------- |
+| People can read and edit it                            | Yes, in any text editor                 | No, it needs its own software     | With difficulty: one long line per entry | Yes                             |
+| Needs software to use                                  | No                                      | Yes, a server or library          | No                                       | No                              |
+| Find what links to an entity, with file reads only     | One read                                | Not possible without its software | Read the whole file                      | Read every note                 |
+| Records when each fact was true                        | Yes                                     | Only if the design adds it        | Not on relationships                     | Only in prose                   |
+| Stored data read per set of questions, at 901 entities | About 5,000 tokens                      | Not tested                        | About 107,000 tokens                     | About 80,000 tokens (estimated) |
+| Size, against JSON lines                               | 1.26 times                              | Not tested                        | 1                                        | 0.72 times                      |
+| Complex queries                                        | Planned by the agent, one read per step | One query                         | Read everything                          | Read everything                 |
 
 ## Requirements
 

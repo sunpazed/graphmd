@@ -89,27 +89,27 @@ def main():
             edit(path, lambda t: t.replace(bad, line))
         print("ok  bad dates, start after end, and the rules on struck-out facts reported")
 
-        # 5. A relationship between the wrong types of thing (member_of must point to a team).
+        # 5. A relationship between the wrong types of entity (member_of must point to a team).
         root3 = os.path.join(tmp, "store3")
         write_gm(root3, True)
         edit(os.path.join(root3, "people/ben-okafor.md"),
              lambda t: t.replace("- role: senior engineer", "- role: senior engineer\n- member_of -> [[services/auth-service]]"))
         probs = graphmd.Store(root3).check()
         assert any("'member_of' should point to teams, not services" in p[3] for p in probs), probs
-        print("ok  relationship to the wrong type of thing reported")
+        print("ok  relationship to the wrong type of entity reported")
 
-        # 6. A new thing missing from the index: warned, and fix adds it.
+        # 6. A new entity missing from the index: warned, and fix adds it.
         root2 = os.path.join(tmp, "store2")
         write_gm(root2, True)
-        with open(os.path.join(root2, "services/new-thing.md"), "w", encoding="utf-8") as fh:
-            fh.write("# New thing\nA test.\n\n- depends_on -> [[services/auth-service]]\n")
+        with open(os.path.join(root2, "services/new-entity.md"), "w", encoding="utf-8") as fh:
+            fh.write("# New entity\nA test.\n\n- depends_on -> [[services/auth-service]]\n")
         probs = graphmd.Store(root2).check()
         assert any("not listed in the index" in p[3] for p in probs), probs
         graphmd.Store(root2).fix()
         assert errors(root2) == [], errors(root2)
-        assert "services/new-thing" in graphmd.Store(root2).index
-        assert "- [[services/new-thing]] New thing: A test." in under(os.path.join(root2, "README.md"), "### services")
-        print("ok  unindexed thing reported; fix added the mirror and the index line under its type")
+        assert "services/new-entity" in graphmd.Store(root2).index
+        assert "- [[services/new-entity]] New entity: A test." in under(os.path.join(root2, "README.md"), "### services")
+        print("ok  unindexed entity reported; fix added the mirror and the index line under its type")
 
         # 7. A new store made from the seed, where only the -> lines were written.
         root4 = os.path.join(tmp, "store4")
@@ -156,8 +156,8 @@ def main():
             "the README lists types in their own order, so a new type goes at the end"
         print("ok  fix added index lines to the right file when the index is split by type and into parts")
 
-        # 9. Other parts of the format: other names without a word, brackets that are not details,
-        #    a merged thing, a continuation file, a key that is not in NFC form, and keys that differ in case.
+        # 9. Other parts of the format: alternative names without a word, brackets that are not details,
+        #    a merged entity, a continuation file, a key that is not in NFC form, and keys that differ in case.
         root6 = os.path.join(tmp, "store6")
         os.makedirs(os.path.join(root6, "people"))
         os.makedirs(os.path.join(root6, "teams"))
@@ -189,7 +189,7 @@ def main():
             assert any("not in Unicode composed form" in p[3] for p in probs), probs
         if {"Ada-Park.md", "ada-park.md"} <= on_disk:  # file systems that ignore case keep only one of the two
             assert any("differ only in case" in p[3] for p in probs), probs
-        print("ok  other names, brackets that are not details, merged things, continuation files and key forms")
+        print("ok  alternative names, brackets that are not details, merged entities, continuation files and key forms")
 
         # 10. A fact that was never true, written as the agents in the key test wrote it.
         node = graphmd.Node("people/søren-lund", "people/søren-lund.md")
@@ -281,8 +281,8 @@ def main():
         assert any("'works_with' joins" in p[3] for p in errors(root7)), errors(root7)
         print("ok  relationships that read the same both ways, written with <-> in both files")
 
-        # 15. Index files start with _, so things may be called Index; a continuation file has a # line;
-        #     a fact with one date is not struck out later; an index line can hold several other names.
+        # 15. Index files start with _, so entities may be called Index; a continuation file has a # line;
+        #     a fact with one date is not struck out later; an index line can hold several alternative names.
         root8 = os.path.join(tmp, "index-names")
         for folder in ("people", "teams"):
             os.makedirs(os.path.join(root8, folder))
@@ -317,7 +317,7 @@ def main():
         probs = graphmd.Store(root8, today="2026-12-16").check()
         assert [p[3] for p in probs] == ["since graphmd 0.7 index files start with _: rename it to _index.md"], probs
         assert build.make_key("snake_case tool") == "snake-case-tool" and build.make_key("_index") == "index"
-        print("ok  index files start with _, continuation files, one-date facts and several other names")
+        print("ok  index files start with _, continuation files, one-date facts and several alternative names")
 
         # 16. Every store in examples/ passes the checker with no errors.
         examples = os.path.join(HERE, "..", "examples")

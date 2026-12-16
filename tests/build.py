@@ -5,10 +5,10 @@
   python3 tests/build.py --to <folder> <format>
 
 Formats:
-  gm      graphmd: one file per thing, each relationship written in both files
+  gm      graphmd: one file per entity, each relationship written in both files
   gm1     graphmd variant: each relationship written once, in the file it starts from
   jsonl   one JSON lines file, as used by the MCP memory server
-  prose   one markdown note per thing, relationships as sentences with untyped links
+  prose   one markdown note per entity, relationships as sentences with untyped links
 """
 
 import json
@@ -166,15 +166,15 @@ def gm_index_line(nid):
 
 GM1_CHANGES = [  # the seed's rules, changed for a store that writes each relationship once
     ("- Every relationship is written in both files: with `->` in one and `<-` in the other, or with `<->` in both.\n",
-     "- Each relationship is written once, in the file of the thing it starts from. To find what links to a thing, "
+     "- Each relationship is written once, in the file of the entity it starts from. To find what links to an entity, "
      "search the store for its link, such as `[[teams/design]]`.\n"),
-    ("  - `- member_of <- [[people/ada-park]]` is a relationship from another thing to this thing. In `teams/design.md` "
+    ("  - `- member_of <- [[people/ada-park]]` is a relationship from another entity to this entity. In `teams/design.md` "
      "it means \"Ada Park is a member of the design team\".\n", ""),
     ("  - `- works_with <-> [[people/inês-silva]]` is a relationship that reads the same both ways.\n", ""),
-    ("2. To add a relationship, add the `->` line to the file of the thing it starts from, and the matching `<-` line to "
+    ("2. To add a relationship, add the `->` line to the file of the entity it starts from, and the matching `<-` line to "
      "the other file. The two lines are the same except for the arrow and the link. If the relationship reads the "
      "same both ways, add a `<->` line to both files.",
-     "2. To add a relationship, add a `->` line to the file of the thing it starts from."),
+     "2. To add a relationship, add a `->` line to the file of the entity it starts from."),
     (", in both files. Then add the new fact.", ". Then add the new fact."),
     ("at the end of its brackets, in both files:", "at the end of its brackets:"),
 ]
@@ -230,7 +230,7 @@ def gm_readme(mirrored):
         for folder in TYPES:
             out.append("- `%s/_index.md`" % folder)
         return "\n".join(out).rstrip("\n") + "\n"
-    out.append("One line per thing, under a heading for its type: link, name, other names after `=`, and summary.")
+    out.append("One line per entity, under a heading for its type: link, name, alternative names after `=`, and summary.")
     out.append("")
     for folder in TYPES:
         out.append("### %s" % folder)
@@ -242,7 +242,7 @@ def gm_readme(mirrored):
 
 def write_split_index(root, folder):
     ids = sorted((nid for nid in N if nid.startswith(folder + "/")), key=key)
-    head = "# %s\n\nEvery thing in `%s/`, one per line: link, name, other names and summary.\n\n" % (folder, folder)
+    head = "# %s\n\nEvery entity in `%s/`, one per line: link, name, alternative names and summary.\n\n" % (folder, folder)
     if len(ids) <= SPLIT_AT:
         with open(os.path.join(root, folder, "_index.md"), "w", encoding="utf-8") as fh:
             fh.write(head + "\n".join(gm_index_line(n) for n in ids) + "\n")
@@ -257,7 +257,7 @@ def write_split_index(root, folder):
             fh.write(head + "\n".join(gm_index_line(n) for n in members) + "\n")
     named = [nid for nid in ids if N[nid]["aka"]]
     if named:
-        lines += ["", "Other names, with the thing each one belongs to:", ""]
+        lines += ["", "Alternative names, with the entity each one belongs to:", ""]
         lines += ["- %s = [[%s]]" % (a, key(nid)) for nid in named for a in N[nid]["aka"]]
     with open(os.path.join(root, folder, "_index.md"), "w", encoding="utf-8") as fh:
         fh.write("\n".join(lines) + "\n")

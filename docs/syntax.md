@@ -12,7 +12,7 @@ This page explains graphmd's syntax, with worked examples. It describes version 
   - [Name, summary and free text](#name-summary-and-free-text)
 - [Facts](#facts)
   - [Properties](#properties)
-  - [Alternate names](#alternate-names)
+  - [Alternative names](#alternative-names)
   - [Relationships](#relationships)
   - [Both ends](#both-ends)
   - [Notes](#notes)
@@ -54,7 +54,7 @@ The syntax is a few marks of punctuation, each chosen to look like what it means
 | `# Sam Patel`           | This file is about Sam Patel       |
 | `- `                    | One fact                           |
 | `role: senior engineer` | A property and its value           |
-| `= Sammy`               | Another name                       |
+| `= Sammy`               | An alternative name                |
 | `[[teams/platform]]`    | A link to another entity           |
 | `->` `<-` `<->`         | Which way a relationship reads     |
 | `(2024-10-01/..)`       | When the fact is true              |
@@ -79,7 +79,7 @@ company-memory/
     platform.md
 ```
 
-- `README.md` explains the store. It holds the rules, the types of entity / thing, the names of relationships, and an index of every entity.
+- `README.md` explains the store. It holds the rules, the types of entity, the names of relationships, and an index of every entity.
 - Each folder holds one type of entity. Folders do not go inside other folders.
 - Each entity has one file.
 
@@ -147,7 +147,7 @@ A property consists of a name, followed by `: ` and a value. Property names cann
 
 If a property's value refers to another entity in the store, use a relationship instead. This makes the connection explicit and accessible from both entities' files. For example, write `- member_of -> [[teams/platform]]` rather than `- team: Platform`.
 
-### Alternate names
+### Alternative names
 
 ```
 - aka = Sammy
@@ -170,10 +170,10 @@ A relationship can be read as a sentence. In Sam's file, this line reads as "Sam
 
 The arrow indicates the direction in which the relationship should be read:
 
-| Arrow | Entity file   | Line                                     | Reads as                                     |
-| ----- | ------------- | ---------------------------------------- | -------------------------------------------- |
-| `->`  | Sam Patel     | `- member_of -> [[teams/platform]]`      | Sam Patel is a member of the Platform team   |
-| `<-`  | Platform team | `- member_of <- [[people/sam-patel]]`    | Sam Patel is a member of the Platform team   |
+| Arrow | Entity file   | Line                                     | Reads as                                      |
+| ----- | ------------- | ---------------------------------------- | --------------------------------------------- |
+| `->`  | Sam Patel     | `- member_of -> [[teams/platform]]`      | Sam Patel is a member of the Platform team    |
+| `<-`  | Platform team | `- member_of <- [[people/sam-patel]]`    | Sam Patel is a member of the Platform team    |
 | `<->` | Sam Patel     | `- works_with <-> [[people/alice-chen]]` | Sam Patel and Alice Chen work with each other |
 
 - `->` represents an **outgoing relationship**, from the entity described in the current file to the linked entity.
@@ -233,15 +233,15 @@ Dates are optional. A fact without dates is considered currently true, with no s
 
 A single date represents a point in time. Two dates separated by `/` represent an interval with inclusive boundaries. The notation `..` indicates an open-ended interval, while an omitted date indicates an unknown boundary.
 
-| You write                | Meaning                                                            |
-| ------------------------ | ------------------------------------------------------------------ |
-| `(2022-02-01/2024-09-30)` | True from 1 February 2022 to 30 September 2024, inclusive          |
-| `(2024-10-01/..)`         | True from 1 October 2024, with no planned end date                 |
-| `(2026-12-24/)`           | True from 24 December 2026, with an unknown end date               |
-| `(/2024-09-30)`           | True until 30 September 2024, with an unknown start date           |
-| `(2026-11-03)`            | Occurred on 3 November 2026                                         |
-| `(2025-03/2025-11)`       | True from March to November 2025, inclusive                         |
-| `(2015/..)`               | True since 2015, with no planned end date                          |
+| You write                 | Meaning                                                   |
+| ------------------------- | --------------------------------------------------------- |
+| `(2022-02-01/2024-09-30)` | True from 1 February 2022 to 30 September 2024, inclusive |
+| `(2024-10-01/..)`         | True from 1 October 2024, with no planned end date        |
+| `(2026-12-24/)`           | True from 24 December 2026, with an unknown end date      |
+| `(/2024-09-30)`           | True until 30 September 2024, with an unknown start date  |
+| `(2026-11-03)`            | Occurred on 3 November 2026                               |
+| `(2025-03/2025-11)`       | True from March to November 2025, inclusive               |
+| `(2015/..)`               | True since 2015, with no planned end date                 |
 
 A fact with a future start date is not yet true and represents a planned or expected fact. For example, when read in December 2026, the line `- member_of -> [[teams/platform]] (2027-01-04/..)` in Alice's file indicates that Alice is expected to join the Platform team on 4 January 2027.
 
@@ -405,9 +405,9 @@ Definitions are identified by their syntax, not by their section headings. This 
 - [[teams/platform]] Platform team: shared services that other teams build on.
 ```
 
-Each line has the link, the name, each other name after its own ` = `, and after `: ` the summary. A name should not contain `: `, so that the summary is easy to find.
+Each line has the link, the name, each alternative name after its own ` = `, and after `: ` the summary. A name should not contain `: `, so that the summary is easy to find.
 
-To find a thing, make its key from its name and open the file. Use the index when that file does not exist, or when you only know another name for the thing.
+To find an entity, make its key from its name and open the file. Use the index when that file does not exist, or when you only know an alternative name for the entity.
 
 ## Growing a store
 
@@ -538,7 +538,7 @@ The checker is not required to maintain a valid store. All validation rules can 
 
 ## Examples
 
-Three small examples, each shortened from a store in the [examples](../examples/) folder. That folder has complete stores to read through: a team's memory, a personal memory, and a generated store of 89 things.
+Three small examples, each shortened from a store in the [examples](../examples/) folder. That folder has complete stores to read through: a team's memory, a personal memory, and a generated store of 89 entities.
 
 ### A team change
 

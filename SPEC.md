@@ -2,7 +2,7 @@
 
 Version 0.7, draft. This file is the whole specification. It needs no other file, program or tool.
 
-graphmd is a way to write a graph (things, and named relationships between them) as a folder of plain text files. It is meant as long-term memory for AI agents, and as notes that people can read and edit.
+graphmd is a way to write a graph (entities, and named relationships between them) as a folder of plain text files. It is meant as long-term memory for AI agents, and as notes that people can read and edit.
 
 graphmd is to a graph database what Markdown is to a PDF. A PDF fixes exactly how a document looks, but needs software to make and to read. Markdown is a few conventions for plain text that people read as it is, and that programs can turn into other formats. In the same way, a graph database answers complex queries quickly, but needs software and keeps its data in a form people cannot read. graphmd is a few conventions for text files that people and agents read as they are, and that a program can load into a database if it is ever needed.
 
@@ -40,9 +40,9 @@ Sam Patel, also called Sammy, has been a member of the Platform team since 1 Oct
 
 1. **Readable first.** A person who has never seen this specification can read any file and understand most of it. When readability conflicts with another goal, readability wins.
 2. **Plain text only.** A store is a folder of UTF-8 text files. Anything a program builds from the files, such as a database or a search index, can be deleted and rebuilt from them.
-3. **One thing, one file.** A file's path is the identity of the thing it describes, and a link is that path.
+3. **One entity, one file.** A file's path is the identity of the entity it describes, and a link is that path.
 4. **One fact, one line.** A line is the unit of reading and of editing.
-5. **Both ends.** Every relationship is written in both files it connects, so one file shows all of a thing's relationships.
+5. **Both ends.** Every relationship is written in both files it connects, so one file shows all of an entity's relationships.
 6. **Nothing is deleted.** A fact that stops being true is struck out and kept, with the dates it was true if they are known.
 7. **The store explains itself.** Its `README.md` holds the rules, the types, the relationship names and the index.
 8. **Small reads.** Each file stays small enough to read at once, however large the store grows.
@@ -51,19 +51,19 @@ Sam Patel, also called Sammy, has been a member of the Platform team since 1 Oct
 
 ## Concepts
 
-| Term         | Meaning                                                                                                       |
-| ------------ | ------------------------------------------------------------------------------------------------------------- |
-| Store        | A folder that holds one graph.                                                                                |
-| Thing        | Anything the store records: a person, a team, a place, an event. One file each.                               |
-| Type         | A kind of thing. Each type has one folder.                                                                    |
-| Key          | A thing's folder and file name, without `.md`: `people/sam-patel`. It identifies the thing and never changes. |
-| Name         | The thing's `# ` line. A thing can also have other names.                                                     |
-| Fact         | One line in a thing's file that starts with `- `, above the first `## ` heading.                              |
-| Property     | A fact that gives a value: `- role: senior engineer`.                                                         |
-| Relationship | A named fact that links two things, usually in one direction: `- member_of -> [[teams/platform]]`.            |
-| Details      | Brackets at the end of a fact: when it was true, and anything else about it.                                  |
-| Note         | Text that is kept but is not part of the graph.                                                               |
-| Index        | A list of every thing, used to find things by name.                                                           |
+| Term         | Meaning                                                                                                          |
+| ------------ | ---------------------------------------------------------------------------------------------------------------- |
+| Store        | A folder that holds one graph.                                                                                   |
+| Entity       | Anything the store records: a person, a team, a place, an event. One file each.                                  |
+| Type         | A kind of entity. Each type has one folder.                                                                      |
+| Key          | An entity's folder and file name, without `.md`: `people/sam-patel`. It identifies the entity and never changes. |
+| Name         | The entity's `# ` line. An entity can also have alternative names.                                               |
+| Fact         | One line in an entity's file that starts with `- `, above the first `## ` heading.                               |
+| Property     | A fact that gives a value: `- role: senior engineer`.                                                            |
+| Relationship | A named fact that links two entities, usually in one direction: `- member_of -> [[teams/platform]]`.             |
+| Details      | Brackets at the end of a fact: when it was true, and anything else about it.                                     |
+| Note         | Text that is kept but is not part of the graph.                                                                  |
+| Index        | A list of every entity, used to find entities by name.                                                           |
 
 ## A store
 
@@ -71,16 +71,16 @@ Sam Patel, also called Sammy, has been a member of the Platform team since 1 Oct
 company-memory/
   README.md          rules, types, relationship names and the index
   people/
-    sam-patel.md     one file per thing
+    sam-patel.md     one file per entity
   teams/
     payments.md
 ```
 
-Each folder holds one type of thing. Each thing's file is `<folder>/<name>.md`. Folders do not nest. A file whose name starts with `_`, such as `people/_index.md`, holds part of the index, not a thing (see [Growing](#growing)). No key starts with `_`.
+Each folder holds one type of entity. Each entity's file is `<folder>/<name>.md`. Folders do not nest. A file whose name starts with `_`, such as `people/_index.md`, holds part of the index, not an entity (see [Growing](#growing)). No key starts with `_`.
 
-## A thing's file
+## An entity's file
 
-1. Line 1 is `# ` and the thing's name.
+1. Line 1 is `# ` and the entity's name.
 2. Line 2 is a one-line summary that rarely needs to change.
 3. Facts follow, one per line. Blank lines between them are allowed.
 4. Everything below the first `## ` heading is free text, under any heading the writer chooses. It is not read as facts.
@@ -92,19 +92,19 @@ The order of facts carries no meaning. Writers often list current facts before e
 | Line                                     | Kind                                                                                        |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------- |
 | `- role: senior engineer`                | Property. The key is one word with no spaces, then `: `, then the value.                    |
-| `- aka = Sammy`                          | Another name for this thing. One per line.                                                  |
-| `- same_as = [[people/sam-patel]]`       | This thing is the same as the linked thing, which holds its facts (see Merge, below).       |
-| `- member_of -> [[teams/platform]]`      | Relationship from this thing to the linked thing: Sam is a member of Platform.              |
-| `- member_of <- [[people/sam-patel]]`    | Relationship from the linked thing to this thing: Sam is a member of this team.             |
+| `- aka = Sammy`                          | An alternative name for this entity. One per line.                                          |
+| `- same_as = [[people/sam-patel]]`       | This entity is the same as the linked entity, which holds its facts (see Merge, below).     |
+| `- member_of -> [[teams/platform]]`      | Relationship from this entity to the linked entity: Sam is a member of Platform.            |
+| `- member_of <- [[people/sam-patel]]`    | Relationship from the linked entity to this entity: Sam is a member of this team.           |
 | `- works_with <-> [[people/alice-chen]]` | Relationship that reads the same both ways: Sam works with Alice, and Alice works with Sam. |
-| `- [[teams/platform.member_of]]`         | More facts about this thing are in that file (see [Growing](#growing)).                     |
+| `- [[teams/platform.member_of]]`         | More facts about this entity are in that file (see [Growing](#growing)).                    |
 | Any other `- ` line                      | A note.                                                                                     |
 
 - A relationship name is one word with no spaces.
-- `->` always means the thing whose file this is comes first in the sentence. `<-` means the linked thing comes first. `<->` means the relationship reads the same both ways, so neither comes first.
+- `->` always means the entity whose file this is comes first in the sentence. `<-` means the linked entity comes first. `<->` means the relationship reads the same both ways, so neither comes first.
 - In `- aka = Sammy` and `- same_as = [[people/sam-patel]]`, the ` = ` marks the line, and the word before it is optional. It can be in any language, or left out: `- = Sammy`. A word helps people and agents who have not read this specification.
-- If the value of a property would be another thing in the store, use a relationship instead, so that both ends show it.
-- A link points to a thing in the store. To refer to a file outside the store, give its path, relative to the store's folder, as a property: `- source: ../docs/slow-calls.md`. See [A store that maps other files](#a-store-that-maps-other-files).
+- If the value of a property would be another entity in the store, use a relationship instead, so that both ends show it.
+- A link points to an entity in the store. To refer to a file outside the store, give its path, relative to the store's folder, as a property: `- source: ../docs/slow-calls.md`. See [A store that maps other files](#a-store-that-maps-other-files).
 
 ## Details
 
@@ -161,8 +161,8 @@ A property that changes is handled the same way. The old value is struck out, an
 
 Every relationship is written twice:
 
-- in the file of the thing it starts from, with `->` and a link to the other thing
-- in the file of the other thing, with `<-` and a link back
+- in the file of the entity it starts from, with `->` and a link to the other entity
+- in the file of the other entity, with `<-` and a link back
 
 The two lines have the same name, the same details and the same strike-out. Only the arrow and the link differ:
 
@@ -191,31 +191,31 @@ A store's `README.md` is its entry point. It holds, in the store's own language 
 3. One line per type: ``- `people/`: a person. Properties: `role`, `email`.`` A property can list the words it takes, so that every writer uses the same ones: ``Properties: `role`, `level` (junior, senior, lead).``
 4. One line per relationship name, with the types it joins and its meaning: ``- `member_of` `people/` -> `teams/`: is a member of the team. From the team: has member.`` When a side can be more than one type, list them with spaces: `` `services/` `datastores/` ``. A relationship that reads the same both ways has `<->` between the types.
 5. Optionally, one line per key used in details, with what it means: ``- `told:` when, and from whom, the store learned the fact.``
-6. The index: one line per thing, grouped under a heading for each type: `- [[people/sam-patel]] Sam Patel = Sammy = S. Patel: senior engineer.` After the link comes the name, then each other name after its own ` = `, and after `: ` the summary. A name should not contain `: `, so that the summary is easy to find. When the index is split, this part holds one line per type instead (see [Growing](#growing)).
+6. The index: one line per entity, grouped under a heading for each type: `- [[people/sam-patel]] Sam Patel = Sammy = S. Patel: senior engineer.` After the link comes the name, then each alternative name after its own ` = `, and after `: ` the summary. A name should not contain `: `, so that the summary is easy to find. When the index is split, this part holds one line per type instead (see [Growing](#growing)).
 
 A reader or a program recognises these lines by their shape, not by their headings. A type line starts with a folder in backticks, a detail key line with a key and `:` in backticks, a relationship line with a name in backticks, and an index line with a link.
 
 ## Choosing what to record
 
-The format does not decide what becomes a thing, what becomes a line and what stays as free text. These rules of thumb keep a store small, and its facts easy to find.
+The format does not decide what becomes an entity, what becomes a line and what stays as free text. These rules of thumb keep a store small, and its facts easy to find.
 
-1. **Make something a thing if you will look it up by name, or link to it from more than one place:** a person, a team, a customer, a project, a card. Otherwise make it a line on the thing it belongs to. An action item is usually one line on its owner's file, linked to what it is about: `- to_do -> [[projects/eta-v2]] (due: 2026-12-11, review the rollout plan)`. Make it a thing of its own only if it needs its own history, or links to several things.
+1. **Make something an entity if you will look it up by name, or link to it from more than one place:** a person, a team, a customer, a project, a card. Otherwise make it a line on the entity it belongs to. An action item is usually one line on its owner's file, linked to what it is about: `- to_do -> [[projects/eta-v2]] (due: 2026-12-11, review the rollout plan)`. Make it an entity of its own only if it needs its own history, or links to several entities.
 2. **Write facts as lines, and keep free text short.** If a sentence says who did what, what is true or when, write it as a fact. Free text is for context nobody is likely to ask about. A fact left in free text cannot be found by following links.
-3. **Give a thing its own dates as a property:** `- dates: 2026-12-23/2026-12-27` for an event, `- born: 2020` for a person. Dates on a relationship say when the relationship was true, not when the thing happened. A link to an event needs no dates of its own: `- attended -> [[events/christmas-2026-in-porto]]`.
-4. **Name a thing that has no natural name with a short description of what it is:** "Christmas 2026 in Porto", "Move billing to the new ledger". Its key comes from that name like any other. Name what is known. If the cause of a problem is not confirmed, name the problem, "Logins fail after the update", not the suspected cause, "Cache bug breaks logins". Put the cause in a fact, which can be dated, and struck out if it proves wrong.
-5. **Name people as fully as the source does.** If only a first name is known, use it: `people/marco`. Put titles and short forms in other names: `- aka = Dr Inês Silva`. When a fuller name turns up later, change the `# ` line and keep the key. The person a store belongs to is a thing like any other, and the README can say who it is.
-6. **When two names may be the same thing, keep both and say so.** Link them with a relationship the README declares, such as `- maybe_same_as <-> [[people/alice-chen]]` in `people/ally.md`, with the reason as a remark. Merge them once it is confirmed.
-7. **Link a thing to the larger thing it is part of:** `- located_in -> [[places/lisbon]]`. A question about the larger thing then takes a second step. To answer "who lives in Lisbon?", read Lisbon's file and follow its `<-` lines to the places inside it.
+3. **Give an entity its own dates as a property:** `- dates: 2026-12-23/2026-12-27` for an event, `- born: 2020` for a person. Dates on a relationship say when the relationship was true, not the dates of the entity itself. A link to an event needs no dates of its own: `- attended -> [[events/christmas-2026-in-porto]]`.
+4. **Name an entity that has no natural name with a short description of what it is:** "Christmas 2026 in Porto", "Move billing to the new ledger". Its key comes from that name like any other. Name what is known. If the cause of a problem is not confirmed, name the problem, "Logins fail after the update", not the suspected cause, "Cache bug breaks logins". Put the cause in a fact, which can be dated, and struck out if it proves wrong.
+5. **Name people as fully as the source does.** If only a first name is known, use it: `people/marco`. Put titles and short forms in alternative names: `- aka = Dr Inês Silva`. When a fuller name turns up later, change the `# ` line and keep the key. The person a store belongs to is an entity like any other, and the README can say who it is.
+6. **When two names may be the same entity, keep both and say so.** Link them with a relationship the README declares, such as `- maybe_same_as <-> [[people/alice-chen]]` in `people/ally.md`, with the reason as a remark. Merge them once it is confirmed.
+7. **Link an entity to the larger entity it is part of:** `- located_in -> [[places/lisbon]]`. A question about the larger entity then takes a second step. To answer "who lives in Lisbon?", read Lisbon's file and follow its `<-` lines to the places inside it.
 
 ## A store that maps other files
 
-A store can be a map over files kept elsewhere, such as the documents in a repository. Each thing names the file it was taken from: `- source: ../findings/login-failures.md`. That file stays the full record. Where the two disagree, the file is right.
+A store can be a map over files kept elsewhere, such as the documents in a repository. Each entity names the file it was taken from: `- source: ../findings/login-failures.md`. That file stays the full record. Where the two disagree, the file is right.
 
 1. **Copy a value only if readers will look for it, compare it or filter by it.** Read the text and comments around it first. Copy its unit, qualifier and dates with it, as details: `- users: 4000 (unit: monthly active)`, `- status: fixed (2026-07-23/.., scope: first release only)`. If a value cannot be copied with its meaning, leave it in the file.
 2. **Reword a copied comment so that it reads as a short detail.** Details are separated by `, `, so a detail's value cannot contain one.
-3. **Several files about one thing make one thing,** with a `source:` line for each file.
+3. **Several files about one entity make one entity,** with a `source:` line for each file.
 4. **Point to the section that holds the detail** when one part of a long file answers questions the store does not: `- source: ../findings/login-failures.md#how-to-detect-it`. After `#` comes the section's heading in lower case, with `-` between the words, as Markdown viewers such as GitHub write it. A reader opens the file and reads only that section.
-5. **Keep the store in step with the files.** When a file changes, change its thing in the same edit. A program that compares the store's values with the files can find the ones that differ.
+5. **Keep the store in step with the files.** When a file changes, change its entity in the same edit. A program that compares the store's values with the files can find the ones that differ.
 
 ## Working with basic tools
 
@@ -230,28 +230,28 @@ No search and no commands are needed. Search makes some steps faster.
 
 **Reading**
 
-| To                                           | Do this                                                                                                                                                                                                                                                       |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Find a thing by name                         | Read the index and look for the name or another name. The link gives the key. If you know the type, you can make the key from the name (see [Languages and scripts](#languages-and-scripts)) and open the file directly. If it does not exist, use the index. |
-| Learn about a thing                          | Read its file.                                                                                                                                                                                                                                                |
-| See what a thing links to                    | Read its `->` and `<->` lines.                                                                                                                                                                                                                                |
-| See what links to a thing                    | Read its `<-` and `<->` lines.                                                                                                                                                                                                                                |
-| Follow a path of several steps               | Read one file per step.                                                                                                                                                                                                                                       |
-| Find out what was true on a date             | Read the lines whose dates include that date, struck out or not. Skip lines marked `!`.                                                                                                                                                                       |
-| Find every thing with a given property value | Read the type's index, then every file of that type. This is the one question that gets slower as the store grows.                                                                                                                                            |
+| To                                            | Do this                                                                                                                                                                                                                                                              |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Find an entity by name                        | Read the index and look for the name or an alternative name. The link gives the key. If you know the type, you can make the key from the name (see [Languages and scripts](#languages-and-scripts)) and open the file directly. If it does not exist, use the index. |
+| Learn about an entity                         | Read its file.                                                                                                                                                                                                                                                       |
+| See what an entity links to                   | Read its `->` and `<->` lines.                                                                                                                                                                                                                                       |
+| See what links to an entity                   | Read its `<-` and `<->` lines.                                                                                                                                                                                                                                       |
+| Follow a path of several steps                | Read one file per step.                                                                                                                                                                                                                                              |
+| Find out what was true on a date              | Read the lines whose dates include that date, struck out or not. Skip lines marked `!`.                                                                                                                                                                              |
+| Find every entity with a given property value | Read the type's index, then every file of that type. This is the one question that gets slower as the store grows.                                                                                                                                                   |
 
 **Changing**
 
-| To                                 | Do this                                                                                                                                                                                                                                                                |
-| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Add a thing                        | Choose its key, create its file with a name line and a summary, and add its index line.                                                                                                                                                                                |
-| Add a relationship                 | Add the `->` line to the file it starts from, and the `<-` line to the other file. If it reads the same both ways, add a `<->` line to both files.                                                                                                                     |
-| Record that a fact ended           | Strike it out and add the end date, in both files if it is a relationship. Then add the new fact, if there is one.                                                                                                                                                     |
-| Correct a fact that was never true | Strike it out and add `! <reason>`, in both files if it is a relationship. Then add the right fact.                                                                                                                                                                    |
-| Change a property                  | Strike out the old line with its end date and add the new line.                                                                                                                                                                                                        |
-| Rename a thing                     | Change its `# ` line and add the old name as another name. The key does not change.                                                                                                                                                                                    |
-| Merge two things that are the same | Choose the one to keep. Move every fact to it, and change the other end of each relationship to link to it. Add the other thing's names as other names. Reduce the other file to its name line and `- same_as = [[<key of the one kept>]]`, and remove its index line. |
-| Remove a thing                     | Do not. Only a thing created by mistake, which nothing links to, may be deleted along with its index line.                                                                                                                                                             |
+| To                                   | Do this                                                                                                                                                                                                                                                                       |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Add an entity                        | Choose its key, create its file with a name line and a summary, and add its index line.                                                                                                                                                                                       |
+| Add a relationship                   | Add the `->` line to the file it starts from, and the `<-` line to the other file. If it reads the same both ways, add a `<->` line to both files.                                                                                                                            |
+| Record that a fact ended             | Strike it out and add the end date, in both files if it is a relationship. Then add the new fact, if there is one.                                                                                                                                                            |
+| Correct a fact that was never true   | Strike it out and add `! <reason>`, in both files if it is a relationship. Then add the right fact.                                                                                                                                                                           |
+| Change a property                    | Strike out the old line with its end date and add the new line.                                                                                                                                                                                                               |
+| Rename an entity                     | Change its `# ` line and add the old name as an alternative name. The key does not change.                                                                                                                                                                                    |
+| Merge two entities that are the same | Choose the one to keep. Move every fact to it, and change the other end of each relationship to link to it. Add the other entity's names as alternative names. Reduce the other file to its name line and `- same_as = [[<key of the one kept>]]`, and remove its index line. |
+| Remove an entity                     | Do not. Only an entity created by mistake, which nothing links to, may be deleted along with its index line.                                                                                                                                                                  |
 
 Make both ends of a relationship change before doing anything else. If a change is interrupted, the two lines will differ, and the rules below will show where.
 
@@ -261,11 +261,11 @@ Make both ends of a relationship change before doing anything else. If a change 
 
 A store must follow these rules. Each one can be checked by reading the files.
 
-1. Every thing's file, and every continuation file, starts with a `# ` line.
+1. Every entity's file, and every continuation file, starts with a `# ` line.
 2. Every link points to a file that exists. A link inside backticks is an example, not a link.
 3. Every relationship line has its matching line in the other file: same name, same details, same strike-out, and the opposite arrow, or `<->` in both.
 4. The README declares every type folder and relationship name the store uses, and each relationship joins the types its declaration gives.
-5. Every thing has exactly one index line, except a thing merged into another. Every index line links to a file that exists.
+5. Every entity has exactly one index line, except an entity merged into another. Every index line links to a file that exists.
 6. Dates are valid, and no start date is after its end date.
 7. Every fact marked `!` is struck out. A struck-out fact has an open end (`/..`) only if it is marked `!`.
 8. No two keys differ only in case or in Unicode form (see below).
@@ -273,17 +273,17 @@ A store must follow these rules. Each one can be checked by reading the files.
 A store should also follow these:
 
 - A fact whose end date has passed is struck out (this depends on today's date). A fact with one date is not, because it records something that happened.
-- No two things share another name.
+- No two entities share an alternative name.
 - A relationship is written with `<->` if, and only if, the README declares it with `<->`.
-- Each file is short enough to read at once: about 80 lines for a thing, and about 200 lines for an index.
+- Each file is short enough to read at once: about 80 lines for an entity, and about 200 lines for an index.
 
 ## Growing
 
-**A thing with many links of one kind.** Move them to a continuation file named `<key>.<relationship>.md`, such as `teams/platform.member_of.md`. Put `- [[teams/platform.member_of]]` in the thing's own file. The continuation file starts with the thing's `# ` line, then a line that says what the file holds, in the store's language: `More member_of lines for [[teams/platform]].` The facts follow, and count as lines of the thing. Links from other files still point to the thing's key, `[[teams/platform]]`. A key never contains a `.`, so a continuation file is never mistaken for a thing.
+**An entity with many links of one kind.** Move them to a continuation file named `<key>.<relationship>.md`, such as `teams/platform.member_of.md`. Put `- [[teams/platform.member_of]]` in the entity's own file. The continuation file starts with the entity's `# ` line, then a line that says what the file holds, in the store's language: `More member_of lines for [[teams/platform]].` The facts follow, and count as lines of the entity. Links from other files still point to the entity's key, `[[teams/platform]]`. A key never contains a `.`, so a continuation file is never mistaken for an entity.
 
-**A long index.** When the README's index passes about 150 lines, move each type's lines to `<folder>/_index.md`. The README then keeps one line per type: ``- `people/_index.md` ``. Index files start with `_`, which no key does, so a thing named "Index" never clashes with one. They are also listed first in their folder.
+**A long index.** When the README's index passes about 150 lines, move each type's lines to `<folder>/_index.md`. The README then keeps one line per type: ``- `people/_index.md` ``. Index files start with `_`, which no key does, so an entity named "Index" never clashes with one. They are also listed first in their folder.
 
-When a type's index passes about 200 lines, split it into parts by key order: `people/_index-1.md`, `people/_index-2.md`, and so on. `people/_index.md` then lists each part with the first key it holds; a part holds every key from its own first key up to the next part's. It also lists every other name of that type, with its link, so a thing can be found by another name without opening the parts:
+When a type's index passes about 200 lines, split it into parts by key order: `people/_index-1.md`, `people/_index-2.md`, and so on. `people/_index.md` then lists each part with the first key it holds; a part holds every key from its own first key up to the next part's. It also lists every alternative name of that type, with its link, so an entity can be found by an alternative name without opening the parts:
 
 ```
 - `people/_index-1.md` alice-chen
@@ -293,13 +293,13 @@ When a type's index passes about 200 lines, split it into parts by key order: `p
 - Sammy = [[people/sam-patel]]
 ```
 
-A new thing goes in the part whose keys it falls between. When a part passes about 200 lines, split it in two and add a line for the new part. No index file holds counts or totals, because nobody would keep them up to date.
+A new entity goes in the part whose keys it falls between. When a part passes about 200 lines, split it in two and add a line for the new part. No index file holds counts or totals, because nobody would keep them up to date.
 
 ## Languages and scripts
 
-Names, other names, summaries, property names and values, relationship names, folder names, headings and notes can be in any language and script. Only the punctuation of the format is fixed.
+Names, alternative names, summaries, property names and values, relationship names, folder names, headings and notes can be in any language and script. Only the punctuation of the format is fixed.
 
-**Keys.** Make a key from the thing's name:
+**Keys.** Make a key from the entity's name:
 
 - Write it in lower case, if the script has case.
 - Replace spaces, `_`, `.` and the characters that some systems do not allow in file names (`/ \ : * ? " < > |`) with `-`, and write several `-` in a row as one.
@@ -314,7 +314,7 @@ Names, other names, summaries, property names and values, relationship names, fo
 | Ελένη Παππά   | `people/ελένη-παππά`     |
 | 田中太郎      | `人物/田中太郎`          |
 
-If the key is already taken, add a word that tells the two things apart: `people/sam-patel-london`.
+If the key is already taken, add a word that tells the two entities apart: `people/sam-patel-london`.
 
 Save file names and links in Unicode composed form (NFC), so that `á` is always one character. Some systems ignore case or Unicode form in file names. Lower-case keys in one form ensure that two different keys never name the same file.
 
@@ -322,7 +322,7 @@ Save file names and links in Unicode composed form (NFC), so that `á` is always
 
 **Relationship names.** A name is one word with no spaces, in any script, or a symbol: `member_of`, `所属`, `μέλος_του`, `∈`. Its meaning is given by its line in the README, which may give the meaning in more than one language. A word in the store's main language is easier to read than a symbol.
 
-**Right-to-left scripts.** In Arabic or Hebrew text, an editor may show `->` pointing the other way. The meaning is fixed by the characters as stored: `->` means the thing whose file this is comes first in the sentence.
+**Right-to-left scripts.** In Arabic or Hebrew text, an editor may show `->` pointing the other way. The meaning is fixed by the characters as stored: `->` means the entity whose file this is comes first in the sentence.
 
 **Dates** use the Gregorian `YYYY-MM-DD` form, which reads the same in every language.
 
@@ -337,16 +337,16 @@ Create a folder and copy the block below into `README.md`. Replace the parts in 
 
 ## How to read this store
 
-- Each thing has one file. The folder is its type. The path without `.md` is its key: `people/ada-park.md` has the key `people/ada-park`.
+- Each entity has one file. The folder is its type. The path without `.md` is its key: `people/ada-park.md` has the key `people/ada-park`.
 - `[[people/ada-park]]` is a link to that file.
-- To find a thing, make its key from its name and type (rule 5 below) and open the file. Use the index only when that file does not exist, or when you only have another name for the thing.
+- To find an entity, make its key from its name and type (rule 5 below) and open the file. Use the index only when that file does not exist, or when you only have an alternative name for the entity.
 - Each line that starts with `- `, above a file's first `## ` heading, is one fact:
   - `- role: designer` is a property. A property such as `- source: ../docs/plan.md` names a file outside the store; the path starts from this store's folder.
-  - `- aka = Ada` is another name for the thing. The word before `=` is optional: `- = Ada`.
-  - `- member_of -> [[teams/design]]` is a relationship from this thing to another thing.
-  - `- member_of <- [[people/ada-park]]` is a relationship from another thing to this thing. In `teams/design.md` it means "Ada Park is a member of the design team".
+  - `- aka = Ada` is an alternative name for the entity. The word before `=` is optional: `- = Ada`.
+  - `- member_of -> [[teams/design]]` is a relationship from this entity to another entity.
+  - `- member_of <- [[people/ada-park]]` is a relationship from another entity to this entity. In `teams/design.md` it means "Ada Park is a member of the design team".
   - `- works_with <-> [[people/inês-silva]]` is a relationship that reads the same both ways.
-  - `- [[teams/design.member_of]]` means more of this thing's facts are in that file. Read them as part of this file.
+  - `- [[teams/design.member_of]]` means more of this entity's facts are in that file. Read them as part of this file.
 - Every relationship is written in both files: with `->` in one and `<-` in the other, or with `<->` in both.
 - Brackets at the end of a fact give details: when it was true, and anything else about it, like `(2023-06-01/.., role: lead)`. Dates are optional. `(2023-06-01/2024-09-30)` means true from the first day to the last, both included. `(2023-06-01/..)` means true from that day on, with no end planned. An empty side means a day that is not known: `(2023-06-01/)` means it ends, or ended, on a day that is not known. A single date, like `(2026-11-03)`, means it happened on that day.
 - A fact that is not struck out is true now, or from its start date if that is in the future. A struck-out fact, `~~like this~~`, is no longer true. If its brackets hold `!`, it was never true, and the text after `!` says why.
@@ -355,10 +355,10 @@ Create a folder and copy the block below into `README.md`. Replace the parts in 
 ## How to change this store
 
 1. Write one fact per line. Never delete a fact.
-2. To add a relationship, add the `->` line to the file of the thing it starts from, and the matching `<-` line to the other file. The two lines are the same except for the arrow and the link. If the relationship reads the same both ways, add a `<->` line to both files.
+2. To add a relationship, add the `->` line to the file of the entity it starts from, and the matching `<-` line to the other file. The two lines are the same except for the arrow and the link. If the relationship reads the same both ways, add a `<->` line to both files.
 3. When a fact stops being true, strike it out and add its last day, like `(2023-06-01/2024-09-30)`, in both files. Then add the new fact.
 4. If a fact was never true, strike it out and add `! <reason>` at the end of its brackets, in both files: `(2024-01-01/.. ! recorded by mistake)`, or `(! recorded by mistake)` if it has no dates.
-5. To add a thing, create its file with a `# Name` line and a one-line summary, and add a line for it to the index. Its file name is its name in lower case, with `-` in place of spaces, `_`, dots and the characters `/ \ : * ? " < > |`, and without other punctuation. Keep accents and letters of other scripts: Ada Park is `people/ada-park.md` and Inês Silva is `people/inês-silva.md`.
+5. To add an entity, create its file with a `# Name` line and a one-line summary, and add a line for it to the index. Its file name is its name in lower case, with `-` in place of spaces, `_`, dots and the characters `/ \ : * ? " < > |`, and without other punctuation. Keep accents and letters of other scripts: Ada Park is `people/ada-park.md` and Inês Silva is `people/inês-silva.md`.
 6. Before using a new type or relationship name, add it below. Dates are YYYY-MM-DD. When the day or month is not known, write YYYY-MM or YYYY.
 
 ## Types
@@ -380,5 +380,5 @@ Optional. One line per key used in brackets, with what it means:
 
 ## Index
 
-One line per thing, under a heading for its type, like `- [[people/ada-park]] Ada Park = Ada = A. Park: designer.` Each other name follows its own ` = `.
+One line per entity, under a heading for its type, like `- [[people/ada-park]] Ada Park = Ada = A. Park: designer.` Each alternative name follows its own ` = `.
 ```
