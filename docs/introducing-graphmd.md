@@ -172,12 +172,72 @@ The checker, `tools/graphmd.py`, needs Python 3.9 or later and nothing else. It 
 
 ## What we found
 
-graphmd was tested in three rounds with Claude agents that had no prior context. In most tests the agents had only the basic file tools. The full results are in [results.md](results.md). Beyond the numbers above:
+We tested graphmd in three rounds on generated stores of 89 and 901 things at a fictional company, using Claude agents (Haiku, Sonnet and Opus) with no prior context. Rounds 1 to 3 tested versions 0.1 to 0.4. In most runs the agent could only read a file, read some lines, edit a line and create a file. Most conditions ran once, so small differences mean little. Every run is in [results.md](results.md).
 
-- **Accuracy:** agents answered every test question from a 901-thing store. That includes six questions held back until the last round, to check that changes made between rounds had not only fitted the earlier questions.
-- **Writing:** agents made every expected change, in both files, in every write test. That includes adding a person to a store whose index was split into parts.
-- **Building from the spec alone:** an agent given only `SPEC.md` and some notes can build a store. Those stores were as good as ones built from a prepared starting file.
-- **A store over a repository's documents:** an agent built a store of 272 things with a line on each thing naming its document. The checker found no errors. Another agent, with only file tools and no instructions beyond the store's README, answered 8 of 8 questions in 51 reads. A review against the documents found that every copied value matched, but some had lost the comment that changed their meaning. That review, and an agent's close reading of the spec, led to versions 0.5 to 0.7.
+### Against the targets
+
+We set a target for each measure before testing. Version 0.4 met all seven.
+
+| Measure                 | Target                                                 | Result                                                                                                                                                 |
+| ----------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Accuracy                | At least 90% of questions right, with basic tools      | 100% in every read run from round 2 on: 12 of 12 questions at 89 and at 901 things, and 6 of 6 held-back questions at 901 things, with Opus and Sonnet |
+| Read cost               | Less stored data read than JSON lines                  | 5,000 to 7,000 tokens a run, against 10,394 for JSON lines at 89 things and about 107,000 at 901                                                       |
+| Growth                  | Less than 1.5 times the read cost at 10 times the size | 0.77 times: 5,345 tokens at 901 things against 6,916 at 89                                                                                             |
+| Writes                  | No checker errors after an agent's updates             | 5 of 5 runs made every expected change (18 of 18, or 23 of 23 at 901 things), with no checker errors and no unrelated changes                          |
+| Building a store        | Passes the checker, with at least 90% of the facts     | 4 of 4 stores held all 41 facts, with no errors or warnings. Agents then answered 23 of 24 questions from them                                         |
+| Reading with no context | Every fact restated correctly                          | Haiku and Sonnet restated every fact in all three tests, including each relationship's direction and whether it had ended                              |
+| Size                    | At most 1.5 times JSON lines                           | 1.26 times: 13,134 tokens against 10,394                                                                                                               |
+
+The growth target was met only after round 2. Before it, the agent at 901 things read 1.58 times as much as at 89, mostly index files it did not need. Once the README told agents to make a thing's key from its name and open the file directly, it read less at 901 things than at 89.
+
+### Against other formats
+
+Opus, the same questions in each format, with basic tools. "Data read" is the tokens of stored files the agent read.
+
+| Store and questions               | Format                              | Right | Reads | Data read |
+| --------------------------------- | ----------------------------------- | ----: | ----: | --------: |
+| 89 things, 12 questions           | graphmd                             |    12 |    25 |     6,223 |
+|                                   | graphmd, relationships written once |    12 |    54 |     7,234 |
+|                                   | JSON lines                          |    12 |     1 |    10,394 |
+|                                   | Prose notes                         |    12 |    69 |     6,487 |
+| 901 things, 12 questions          | graphmd                             |    12 |    29 |     5,345 |
+|                                   | JSON lines                          |    12 |     7 |   109,244 |
+| 901 things, 6 held-back questions | graphmd                             |     6 |    21 |     5,182 |
+|                                   | JSON lines                          |     6 |     8 |   107,082 |
+
+- **At 89 things, every format answered every question.** JSON lines was quickest: one read of the whole file, 94 seconds against 158 for graphmd, and about the same agent tokens.
+- **At 901 things, graphmd read about a twentieth of the data JSON lines read, and used about a seventh of the agent tokens:** 26,566 against 192,268 on the held-back questions. The JSON lines file was too large to read in one call.
+- **Writing each relationship in both files is what lets basic tools follow links backwards.** With each relationship written once, the agent needed 54 reads instead of 25, and 58 instead of 27 in a second run. Prose notes needed 69. With search, the four formats were close: 6 to 14 calls and 6,000 to 9,000 tokens of data.
+
+### Real data
+
+**Meeting notes (version 0.4).** One Opus agent, given only `SPEC.md`, built a store from 21 summaries of two days of a team's meetings (29,519 tokens):
+
+- 353 things and 889 relationships, with no checker errors
+- 38 minutes, 395 tool calls and 436,377 agent tokens
+- 1.77 times the words of the summaries, a third of it free text copied from the discussion
+
+New agents then answered 12 questions, from the store or from the summaries:
+
+| Source    | Model  | Right | Partly right | Reads | Data read |
+| --------- | ------ | ----: | -----------: | ----: | --------: |
+| Store     | Opus   |    11 |            1 |    38 |    16,041 |
+| Store     | Sonnet |    10 |            2 |    28 |    14,903 |
+| Summaries | Opus   |    12 |            0 |    21 |    29,519 |
+| Summaries | Sonnet |    12 |            0 |    21 |    29,519 |
+
+The store halved the data read. Both store agents gave the same partial answer: they missed two deadlines that sat in a file's free text. Building cost about 20 times what the store saves on one set of questions, so at two days of notes it repays the build only after about 20 sessions.
+
+**A store over a repository's documents (version 0.5).** An agent built a store of 272 things, with a line on each thing naming its document. The checker found no errors. An agent with only file tools answered 8 of 8 questions in 51 reads, 38 of them for the one question that filtered by a property. A review against the documents found that the copied values matched, but some had lost the comment that changed their meaning.
+
+**A benchmark of a store built by a program (version 0.7).** A store of about 320 files over a repository's documents, against grep and an older index of the same repository. Same model, same question, one run each:
+
+| Agent           | Tool calls | Tokens | Time    |
+| --------------- | ---------: | -----: | ------- |
+| Using the store |         45 |   238k | 8.6 min |
+| Using grep      |         57 |   295k | 7.9 min |
+
+Both reached the same answer. The store agent found 8 related things that grep never reached, but left the store 22 times for facts that only the source files held.
 
 ## Status
 
