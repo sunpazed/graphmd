@@ -2,38 +2,38 @@
 
 [Main](introducing-graphmd.md) · Syntax · [Spec](../SPEC.md) · [Goals](goals.md) · [Approach](approach.md) · [Results](results.md) · [Prior art](prior-art.md) · [License](../LICENSE)
 
-This page explains graphmd's syntax for people, with worked examples. It describes version 0.7. [SPEC.md](../SPEC.md) is the complete and exact definition: where the two differ, SPEC.md is right.
+This page explains graphmd's syntax, with worked examples. It describes version 0.7. [SPEC.md](../SPEC.md) is the complete and exact definition: where the two differ, SPEC.md takes precedence.
 
 - [Overview](#overview)
   - [Philosophy](#philosophy)
   - [A store](#a-store)
-- [Things](#things)
+- [Entities](#entities)
   - [Files and keys](#files-and-keys)
   - [Name, summary and free text](#name-summary-and-free-text)
 - [Facts](#facts)
   - [Properties](#properties)
-  - [Other names](#other-names)
+  - [Alternate names](#alternate-names)
   - [Relationships](#relationships)
   - [Both ends](#both-ends)
   - [Notes](#notes)
 - [Details](#details)
   - [Dates](#dates)
   - [Other details](#other-details)
-  - [Brackets that are part of the text](#brackets-that-are-part-of-the-text)
+  - [Parentheses as part of the text](#parentheses-as-part-of-the-text)
 - [History](#history)
   - [When a fact ends](#when-a-fact-ends)
   - [A value that changes](#a-value-that-changes)
-  - [Something that happened on one day](#something-that-happened-on-one-day)
+  - [Events and single dates](#events-and-single-dates)
   - [A fact that was never true](#a-fact-that-was-never-true)
 - [The README](#the-readme)
   - [Types, relationships and details](#types-relationships-and-details)
   - [The index](#the-index)
-- [Growing](#growing)
-  - [A long index](#a-long-index)
-  - [A thing with many links](#a-thing-with-many-links)
+- [Growing a store](#growing-a-store)
+  - [Splitting an index](#splitting-an-index)
+  - [Entities with many relationships](#entities-with-many-relationships)
 - [Other cases](#other-cases)
-  - [Two things that are the same](#two-things-that-are-the-same)
-  - [Two things that may be the same](#two-things-that-may-be-the-same)
+  - [Two entities that are the same](#two-entities-that-are-the-same)
+  - [Two entities that may be the same](#two-entities-that-may-be-the-same)
   - [Files outside the store](#files-outside-the-store)
   - [Other languages and scripts](#other-languages-and-scripts)
   - [Checking a store](#checking-a-store)
@@ -46,8 +46,7 @@ This page explains graphmd's syntax for people, with worked examples. It describ
 
 ### Philosophy
 
-graphmd is meant to be as easy to read as possible. A file should read as a list of notes about one thing, and a person who has never heard of graphmd should understand most of it.
-
+graphmd is designed to be human-readable. Each file should read naturally as a collection of notes about a single subject, with its content remaining largely understandable to readers with no prior knowledge of graphmd.
 The syntax is a few marks of punctuation, each chosen to look like what it means:
 
 | You write               | It means                           |
@@ -56,13 +55,13 @@ The syntax is a few marks of punctuation, each chosen to look like what it means
 | `- `                    | One fact                           |
 | `role: senior engineer` | A property and its value           |
 | `= Sammy`               | Another name                       |
-| `[[teams/platform]]`    | A link to another thing            |
+| `[[teams/platform]]`    | A link to another entity           |
 | `->` `<-` `<->`         | Which way a relationship reads     |
 | `(2024-10-01/..)`       | When the fact is true              |
 | `~~struck out~~`        | No longer true                     |
 | `!`                     | Never true, followed by the reason |
 
-graphmd has no words of its own. Words such as `aka`, `member_of` and `role` are chosen by each store, in any language.
+graphmd does not define its own vocabulary. Terms such as `aka`, `member_of`, and `role` are defined by each store and can be expressed in any language.
 
 ### A store
 
@@ -80,24 +79,24 @@ company-memory/
     platform.md
 ```
 
-- `README.md` explains the store. It holds the rules, the types of thing, the names of relationships, and an index of every thing.
-- Each folder holds one type of thing. Folders do not go inside other folders.
-- Each thing has one file.
+- `README.md` explains the store. It holds the rules, the types of entity / thing, the names of relationships, and an index of every entity.
+- Each folder holds one type of entity. Folders do not go inside other folders.
+- Each entity has one file.
 
-## Things
+## Entities
 
 ### Files and keys
 
-A thing's file is named after the thing. Its folder and file name, without `.md`, is its **key**: `people/sam-patel`. The key never changes, even if the name does.
+Each entity is represented by a file named after it. The file's relative path, without the `.md` extension, is its **key**: `people/sam-patel`. A key is permanent and does not change, even if the entity's name changes.
 
-To link to a thing, put its key in double square brackets: `[[people/sam-patel]]`. Because the link is the file's path, following it never needs a search.
+To link to an entity, enclose its key in double square brackets: `[[people/sam-patel]]`. Because the key corresponds directly to the file's path, following a link requires no search.
 
-To make a key from a name:
+To derive a key from an entity's name:
 
-- Write it in lower case.
-- Replace spaces, `_`, `.` and the characters some systems do not allow in file names (`/ \ : * ? " < > |`) with `-`. Write several `-` in a row as one.
-- Leave out other punctuation, such as commas, apostrophes and brackets.
-- Keep letters and digits as they are, with their accents, in any script.
+- Convert letters to lowercase where applicable.
+- Replace spaces, underscores (`_`), periods (`.`), and characters restricted by some file systems (`/ \ : * ? " < > |`) with hyphens (`-`). Collapse consecutive hyphens into a single hyphen.
+- Remove all other punctuation, such as commas, apostrophes, and brackets, except hyphens.
+- Preserve letters, digits, and diacritics in any writing system.
 
 | Name            | Key                      |
 | --------------- | ------------------------ |
@@ -107,9 +106,11 @@ To make a key from a name:
 | acme.com        | `organisations/acme-com` |
 | 田中太郎        | `人物/田中太郎`          |
 
-If two things would get the same key, add a word that tells them apart: `people/sam-patel-london`.
+If two entities would get the same key, add a word that tells them apart: `people/sam-patel-london`.
 
 ### Name, summary and free text
+
+Here's an example of Sam Patel;
 
 `people/sam-patel.md`:
 
@@ -125,14 +126,14 @@ Senior engineer.
 Sam prefers questions in the team's chat channel.
 ```
 
-- Line 1, after `# `, is the thing's name.
-- Line 2 is a one-line summary. The index repeats it, so keep it short and choose something that rarely changes.
-- Each line that starts with `- ` is a fact. Blank lines between facts are fine, and their order means nothing.
-- Everything below the first `## ` heading is free text. People and agents read it, but it is not part of the graph: a link there is not a relationship. Anything someone is likely to ask about belongs in a fact instead.
+- The first line begins with `# ` and contains the entity's name.
+- The second line contains a one-line summary. This summary is also included in the index, so it should be concise and describe something that rarely changes.
+- Each line beginning with `- ` before the first level-two heading represents a fact. Blank lines between facts are permitted, and the order of facts has no semantic meaning.
+- Everything from the first `## ` heading onwards is treated as free text. It provides additional context for people and agents but is not part of the structured graph. Links within this section do not define relationships. Information that readers are likely to query should be represented as structured facts instead.
 
 ## Facts
 
-Every fact is one line that starts with `- `. Because each fact has its own line, you add, end or correct a fact by changing one line.
+Each fact occupies a single line beginning with `- `. This allows individual facts to be added, ended, or corrected through line-level edits.
 
 ### Properties
 
@@ -142,48 +143,48 @@ Every fact is one line that starts with `- `. Because each fact has its own line
 - chat: #team-platform
 ```
 
-A property is a word, then `: `, then a value. The word has no spaces, so join words with `_`: `customer_since: 2021`.
+A property consists of a name, followed by `: ` and a value. Property names cannot contain spaces. Use underscores (`_`) to separate words in compound names: `customer_since: 2021`.
 
-If the value would be another thing in the store, write a relationship instead, so that both things show it. Write `- member_of -> [[teams/platform]]`, not `- team: Platform`.
+If a property's value refers to another entity in the store, use a relationship instead. This makes the connection explicit and accessible from both entities' files. For example, write `- member_of -> [[teams/platform]]` rather than `- team: Platform`.
 
-### Other names
+### Alternate names
 
 ```
 - aka = Sammy
 - aka = S. Patel
 ```
 
-` = ` marks another name for the thing, one per line. The word before it is optional and can be in any language: `- = Sammy` and `- 別名 = サム` mean the same. The word helps readers who have not met graphmd before.
+The ` = ` operator introduces an alternative name for an entity, with one name per line. The word preceding the operator is optional and can be written in any language. Both `- = Sammy` and `- 別名 = サム` use the same syntax. Including a descriptive word makes the line easier to understand for readers unfamiliar with graphmd.
 
-Other names are how someone finds a thing by a nickname, a former name, a title or an identifier from another system.
+Alternative names allow entities to be located by nicknames, former names, titles, or identifiers from external systems.
 
 ### Relationships
 
-A relationship has a name and links two things:
+A relationship has a name and connects two entities:
 
 ```
 - member_of -> [[teams/platform]]
 ```
 
-Read it as a sentence. In Sam's file, this line says "Sam Patel is a member of the Platform team".
+A relationship can be read as a sentence. In Sam's file, this line reads as "Sam Patel is a member of the Platform team".
 
-The arrow shows which thing comes first in that sentence:
+The arrow indicates the direction in which the relationship should be read:
 
-| Arrow | In the file of | Line                                     | Reads as                                      |
-| ----- | -------------- | ---------------------------------------- | --------------------------------------------- |
-| `->`  | Sam Patel      | `- member_of -> [[teams/platform]]`      | Sam Patel is a member of the Platform team    |
-| `<-`  | Platform team  | `- member_of <- [[people/sam-patel]]`    | Sam Patel is a member of the Platform team    |
-| `<->` | Sam Patel      | `- works_with <-> [[people/alice-chen]]` | Sam Patel and Alice Chen work with each other |
+| Arrow | Entity file   | Line                                     | Reads as                                     |
+| ----- | ------------- | ---------------------------------------- | -------------------------------------------- |
+| `->`  | Sam Patel     | `- member_of -> [[teams/platform]]`      | Sam Patel is a member of the Platform team   |
+| `<-`  | Platform team | `- member_of <- [[people/sam-patel]]`    | Sam Patel is a member of the Platform team   |
+| `<->` | Sam Patel     | `- works_with <-> [[people/alice-chen]]` | Sam Patel and Alice Chen work with each other |
 
-- `->` means the thing whose file you are reading comes first.
-- `<-` means the linked thing comes first.
-- `<->` means the relationship reads the same both ways, so neither comes first.
+- `->` represents an **outgoing relationship**, from the entity described in the current file to the linked entity.
+- `<-` represents an **incoming relationship**, from the linked entity to the entity described in the current file.
+- `<->` represents a **symmetric relationship**, whose meaning is the same in both directions.
 
-A relationship name is one word with no spaces. The store chooses its relationship names and lists each one in its README, with what it means.
+A relationship name is a single word without spaces. Each store defines its own relationship names and documents their meanings in its README.
 
 ### Both ends
 
-Every relationship is written in both of the files it links.
+Every relationship is recorded in both files it connects.
 
 `people/sam-patel.md`:
 
@@ -197,20 +198,20 @@ Every relationship is written in both of the files it links.
 - member_of <- [[people/sam-patel]] (2024-10-01/..)
 ```
 
-The two lines are the same apart from the arrow and the link: the same name, the same details and the same strike-out. So the Platform team's file lists all of its members, and nobody has to search the store to find them.
+The two lines differ only in the arrow and the link. The relationship name, details, and strikethrough status remain identical. This allows the Platform team's file to list all its members directly, without requiring readers to search the store.
 
-A relationship that reads the same both ways has `<->` in both files:
+A symmetric relationship uses `<->` in both files:
 
 ```
 people/sam-patel.md     - works_with <-> [[people/alice-chen]]
 people/alice-chen.md    - works_with <-> [[people/sam-patel]]
 ```
 
-Those two lines are the whole relationship. There is no reverse relationship to add.
+Together, the two lines represent a single relationship. No separate reverse relationship is needed.
 
 ### Notes
 
-A `- ` line that matches none of these patterns is a note. It is kept as text, not treated as a mistake:
+A `- ` line that matches none of these patterns is a note, and is read as ordinary text:
 
 ```
 - Prefers meetings in the morning.
@@ -218,62 +219,64 @@ A `- ` line that matches none of these patterns is a note. It is kept as text, n
 
 ## Details
 
-Brackets at the end of a fact add details about it, separated by `, `:
+Details provide additional information about a fact. They appear in parentheses at the end of the line. A fact can have any number of details, each separated by a comma and a space (`, `), similar to a CSV record:
 
 ```
 - member_of -> [[teams/platform]] (2024-10-01/.., role: lead)
 ```
 
-This says Sam has been a member of the Platform team since 1 October 2024, as its lead.
+This line states that Sam has been a member of the Platform team since 1 October 2024, in the role of lead.
 
 ### Dates
 
-Dates are optional. A fact with no dates is true now, and the store does not say since when. Dates are written `YYYY-MM-DD`. When the day or the month is not known, write `YYYY-MM` or `YYYY`.
+Dates are optional. A fact without dates is considered currently true, with no specified start date. Dates use the `YYYY-MM-DD` format. When the day is unknown, use `YYYY-MM`; when both the month and day are unknown, use `YYYY`.
 
-| You write                 | It means                                                           |
-| ------------------------- | ------------------------------------------------------------------ |
-| `(2022-02-01/2024-09-30)` | True from 1 February 2022 to 30 September 2024, both days included |
-| `(2024-10-01/..)`         | True from 1 October 2024, with no end planned                      |
-| `(2026-12-24/)`           | True from 24 December 2026, until a day the store does not know    |
-| `(/2024-09-30)`           | True until 30 September 2024, from a day the store does not know   |
-| `(2026-11-03)`            | Happened on 3 November 2026                                        |
-| `(2025-03/2025-11)`       | True from March to November 2025                                   |
-| `(2015/..)`               | True since 2015                                                    |
+A single date represents a point in time. Two dates separated by `/` represent an interval with inclusive boundaries. The notation `..` indicates an open-ended interval, while an omitted date indicates an unknown boundary.
 
-A fact that starts in the future is not true yet. In Alice's file, `- member_of -> [[teams/platform]] (2027-01-04/..)`, read in December 2026, is a plan: Alice joins the Platform team in January.
+| You write                | Meaning                                                            |
+| ------------------------ | ------------------------------------------------------------------ |
+| `(2022-02-01/2024-09-30)` | True from 1 February 2022 to 30 September 2024, inclusive          |
+| `(2024-10-01/..)`         | True from 1 October 2024, with no planned end date                 |
+| `(2026-12-24/)`           | True from 24 December 2026, with an unknown end date               |
+| `(/2024-09-30)`           | True until 30 September 2024, with an unknown start date           |
+| `(2026-11-03)`            | Occurred on 3 November 2026                                         |
+| `(2025-03/2025-11)`       | True from March to November 2025, inclusive                         |
+| `(2015/..)`               | True since 2015, with no planned end date                          |
+
+A fact with a future start date is not yet true and represents a planned or expected fact. For example, when read in December 2026, the line `- member_of -> [[teams/platform]] (2027-01-04/..)` in Alice's file indicates that Alice is expected to join the Platform team on 4 January 2027.
 
 ### Other details
 
-Any other detail is a word, `: ` and a value. The store chooses the word and lists it in its README:
+A named detail consists of a name, followed by `: ` and a value. Each store defines its own detail names and documents their meanings in its README.
 
 ```
 - works_on -> [[projects/eta-v2]] (2025-03/.., role: reviewer)
 - lives_in -> [[places/porto]] (2025-03/.., told: Marco 2026-11-02)
 ```
 
-A detail such as `told:` records when, and from whom, the store learned the fact. It is optional.
+A detail such as `told:` records the provenance of a fact: when the information was obtained and from whom. Recording provenance is optional.
 
-After a link, plain words in the brackets are a remark about the fact:
+In a relationship, parentheses following the link may also contain free-text remarks about the fact:
 
 ```
 - knows -> [[people/alice-chen]] (2015/.., met at university)
 ```
 
-Details are separated by `, `, so a detail's value cannot contain one. Reword it instead.
+All details are separated by a comma and a space (`, `). A detail value or free-text remark must not contain this sequence. Rephrase the content if necessary to avoid ambiguity.
 
-### Brackets that are part of the text
+### Parentheses as part of the text
 
-On a line that is not a relationship, brackets hold details only if everything in them is a date, a word with a value, or `!`. Otherwise they are part of the line:
+On a non-relationship line, trailing parentheses are interpreted as details only if every comma-separated entry is a date, a date range, a named detail, or `!`. Otherwise, the parentheses and their contents are treated as part of the value.
 
 ```
 - desk: Floor 3 (east wing)
 ```
 
-Sam's desk is "Floor 3 (east wing)".
+The value of Sam's `desk` property is "Floor 3 (east wing)". The parentheses are part of the value, not a separate detail.
 
 ## History
 
-Nothing is deleted. A file keeps what used to be true, so the store can say what was true on any date.
+Facts are retained rather than deleted. Each file preserves both current and historical facts, allowing the store to represent what was true at a given point in time.
 
 ### When a fact ends
 
@@ -292,11 +295,13 @@ After:
 - member_of -> [[teams/platform]] (2024-10-01/..)
 ```
 
-1. Strike out the old fact with `~~`, and give its last day.
-2. Add the new fact.
-3. Do the same at the other ends. In `teams/payments.md`, strike out `- member_of <- [[people/sam-patel]]` and give the same last day. In `teams/platform.md`, add `- member_of <- [[people/sam-patel]] (2024-10-01/..)`.
+1. Mark the previous fact with strikethrough (`~~`) and set its end date to the last day it was true.
+2. Add the new fact with its start date.
+3. Apply the corresponding changes at the other ends of both relationships. In `teams/payments.md`, strike out `- member_of <- [[people/sam-patel]]` and set the same end date. In `teams/platform.md`, add `- member_of <- [[people/sam-patel]] (2024-10-01/..)`.
 
-That is four line changes in three files. If the day the fact ended is not known, end the range with `/`: `(2022-02-01/)`.
+This requires four line changes across three files.
+
+If the date on which a fact ceased to be true is unknown, leave the end date empty after the `/`, as in `(2022-02-01/)`. The strikethrough indicates that the fact is no longer true, even when its exact end date is unknown.
 
 ### A value that changes
 
@@ -307,15 +312,15 @@ A property is handled the same way:
 - role: senior engineer (2024-10-01/..)
 ```
 
-### Something that happened on one day
+### Events and single dates
 
 ```
 - met -> [[people/ruth-abara]] (2026-11-03)
 ```
 
-A single date means it happened on that day. It stays true as a record of what happened, so it is not struck out when the day has passed.
+A single date records when something occurred. The fact remains true as a historical record and is therefore not struck out simply because the date has passed.
 
-An event that lasts several days gets its own dates, in its own file:
+An event that spans multiple days can be represented as a separate entity, with its duration recorded in its own file:
 
 ```markdown
 # Christmas 2026 in Porto
@@ -325,30 +330,36 @@ Marco's family Christmas at his flat in Porto.
 - attended <- [[people/marco]]
 ```
 
-The link to it needs no dates of its own: `- attended -> [[events/christmas-2026-in-porto]]`.
+A relationship to the event does not need to repeat its dates, as they are already recorded in the event's file:
+
+```
+- attended -> [[events/christmas-2026-in-porto]]
+```
 
 ### A fact that was never true
 
-If a fact was recorded by mistake, do not delete it. Strike it out and add `!` and the reason at the end of its brackets, in both files:
+If a fact was recorded incorrectly, retain it rather than deleting it. Mark it with strikethrough (`~~`) and append `!` followed by the reason inside the trailing parentheses. For relationships, apply the same correction in both participating files.
 
 ```
 - ~~managed_by -> [[people/yuki-sato]]~~ (2023-01-01/.. ! entered for the wrong customer)
 - ~~born: 2021~~ (! wrong year, it was 2020)
 ```
 
-Everything after `!` is the reason, commas included. Then add the right fact, if there is one.
+The `!` marker distinguishes a fact that was never true from one that was previously true but has since ended.
 
-A spelling mistake is different: it is not a change in what is true, so fix it in place.
+Everything after `!` is interpreted as the reason, including commas. If the correct fact is known, add it as a new line.
+
+Typographical errors are different: they do not change the meaning of a fact and should be corrected in place.
 
 ## The README
 
-A store's `README.md` is the first file anyone reads. It holds, in the store's own language:
+A store's `README.md` is the entry point for both people and agents. It contains the following, written in the store's chosen language:
 
-1. The store's name, and a sentence on what it holds.
-2. The rules for reading and changing the store. These are copied from the template at the end of [SPEC.md](../SPEC.md), and can be translated.
-3. A line for each type of thing.
-4. A line for each relationship name.
-5. Optionally, a line for each word used in details.
+1. The store's name and a brief description of its contents.
+2. The rules for reading and modifying the store, copied from the template at the end of [SPEC.md](../SPEC.md). These rules may be translated.
+3. A definition for each entity type.
+4. A definition for each relationship name.
+5. Optional definitions for named details.
 6. The index.
 
 ### Types, relationships and details
@@ -370,13 +381,13 @@ A store's `README.md` is the first file anyone reads. It holds, in the store's o
 - `told:` when, and from whom, the store learned the fact.
 ```
 
-These types, names and meanings are examples. Each store chooses its own, in its own language; only the shape of each line is fixed.
+The types, names, and meanings above are examples. Each store defines its own vocabulary, which may be written in any language. Only the syntax of the definitions is fixed.
 
-- A type line gives the folder and what a thing of that type is. It can list the words a property takes, so that every writer uses the same ones.
-- A relationship line gives the name, the types it joins and its meaning. `<->` between the types marks one that reads the same both ways.
-- A detail line gives the word and what it means.
+- A **type definition** specifies the folder and describes the entities it contains. It may also document properties and their allowed values to ensure consistency across the store.
+- A **relationship definition** specifies the relationship name, the entity types it connects, and its meaning. The `<->` notation identifies a symmetric relationship, with the same meaning in both directions.
+- A **detail definition** specifies the name and meaning of a named detail.
 
-Readers and programs recognise these lines by their shape, not by their headings, so the headings can be in any language.
+Definitions are identified by their syntax, not by their section headings. This allows both the vocabulary and the headings to be written in any language without affecting how the store is interpreted.
 
 ### The index
 
@@ -398,20 +409,20 @@ Each line has the link, the name, each other name after its own ` = `, and after
 
 To find a thing, make its key from its name and open the file. Use the index when that file does not exist, or when you only know another name for the thing.
 
-## Growing
+## Growing a store
 
-Files stay small enough to read at once: about 80 lines for a thing, and about 200 lines for an index.
+Files should remain small enough to read in a single pass. As a guideline, aim for approximately 80 lines per entity file and 200 lines per index file.
 
-### A long index
+### Splitting an index
 
-When the README's index passes about 150 lines, each type's lines move to a file in the type's folder, `people/_index.md`. The README then keeps one line per type:
+When the index in `README.md` exceeds approximately 150 lines, move each entity type's index entries into a dedicated index file within its corresponding folder. The README then contains a reference to each type-specific index:
 
 ```
 - `people/_index.md`
 - `teams/_index.md`
 ```
 
-When a type's index passes about 200 lines, it is split into parts by key, and `people/_index.md` lists the parts:
+When a type-specific index exceeds approximately 200 lines, split it into parts ordered by entity key. The main index, `people/_index.md`, lists each part alongside its starting key:
 
 ```
 - `people/_index-1.md` alice-chen
@@ -421,17 +432,23 @@ When a type's index passes about 200 lines, it is split into parts by key, and `
 - Sammy = [[people/sam-patel]]
 ```
 
-Part 1 holds every key from `alice-chen` up to the start of part 2. The list of other names below finds a thing by another name without opening the parts. Index files start with `_`, which no key does, so they never clash with a thing, and they are listed first in their folder.
+The first part contains all keys from `alice-chen` up to, but not including, `hannah-brooks`. This allows readers to identify the relevant index part without opening every part.
 
-### A thing with many links
+Alternative names remain in the main type-specific index, allowing readers to locate entities by their alternative names without opening individual index parts.
 
-When one kind of link makes a file long, move those lines to a continuation file named after the key and the relationship. `teams/platform.md` then has the line:
+Index filenames begin with `_`, a character that entity keys cannot begin with. This prevents naming conflicts and keeps index files grouped at the beginning of their directory listings.
+
+### Entities with many relationships
+
+When relationships of a particular name cause an entity file to grow too large, move those relationship entries into a continuation file. Its filename consists of the entity key followed by a period and the relationship name.
+
+The original file, `teams/platform.md`, contains a reference to the continuation file:
 
 ```
 - [[teams/platform.member_of]]
 ```
 
-and `teams/platform.member_of.md` holds the lines:
+The continuation file, `teams/platform.member_of.md`, contains the relationship entries:
 
 ```markdown
 # Platform team
@@ -441,48 +458,54 @@ More member_of lines for [[teams/platform]].
 - member_of <- [[people/ruth-abara]] (2025-01-06/..)
 ```
 
-The lines count as facts about the Platform team. Links from other files still point to `[[teams/platform]]`.
+Facts in a continuation file are treated as facts belonging to the original entity. A continuation file does not represent a separate entity.
+
+Relationships from other files continue to reference the original entity key, `[[teams/platform]]`, rather than the continuation file.
 
 ## Other cases
 
-### Two things that are the same
+### Two entities that are the same
 
-If a store has two files for one thing, merge them:
+If two files represent the same entity, merge them:
 
-1. Choose the one to keep.
-2. Move every fact to it, and change the other end of each relationship to link to it.
-3. Add the other thing's names as other names.
-4. Reduce the other file to its name line and a pointer, and remove its index line:
+1. Choose which file and key to retain.
+2. Transfer all facts to the retained file and update the corresponding entries at the other end of each relationship to reference the retained key.
+3. Record the other entity's names as alternative names in the retained file.
+4. Replace the contents of the other file with its name and a reference to the retained entity. Remove its entry from the index.
 
 ```markdown
 # Sammy Patel
 - same_as = [[people/sam-patel]]
 ```
 
-### Two things that may be the same
+The original file remains as a redirect, preserving access through its existing key.
 
-If you are not sure, keep both and link them with a relationship the README declares, with the reason as a remark:
+### Two entities that may be the same
+
+When it is uncertain whether two files represent the same entity, retain both and connect them using a relationship defined in the store's README. Include the reason for the possible match as a remark:
 
 ```
 - maybe_same_as <-> [[people/alice-chen]] (both lead the billing work)
 ```
 
-Merge them once it is confirmed.
+Merge the entities once their shared identity has been confirmed.
 
 ### Files outside the store
 
-A link points to a thing in the store. To refer to a file outside it, give the file's path, from the store's folder, as a property:
+A graphmd link references an entity within the store. To reference an external file, use a property containing the file's path relative to the store's root directory:
 
 ```
 - source: ../docs/billing-runbook.md
 - source: ../docs/billing-runbook.md#how-to-restart-it
 ```
 
-The second line points to one section of the file: `#`, then the section's heading in lower case with `-` between the words. A store that maps files kept elsewhere uses a `source:` line on each thing, and the file stays the full record.
+The second example references a specific section within the external file. The section identifier follows `#` and consists of the heading converted to lowercase, with words separated by hyphens.
+
+A store that represents a graph over existing documents can use a `source:` property on each entity to reference its corresponding document. The graph provides structured information and relationships, while the original document remains the full record.
 
 ### Other languages and scripts
 
-Every word in a store can be in any language: names, types, relationship names, properties and headings. Only the punctuation stays the same:
+All vocabulary in a store can be written in any language or script, including entity names, types, relationship names, properties, details, and headings. Only the structural punctuation is fixed:
 
 ```markdown
 # 田中太郎
@@ -493,20 +516,25 @@ Every word in a store can be in any language: names, types, relationship names, 
 - 所属 -> [[チーム/決済]] (2024-10-01/..)
 ```
 
-In Arabic or Hebrew text, an editor may show `->` pointing the other way. The meaning comes from the characters as stored: `->` still means the thing whose file this is comes first.
+In right-to-left text, such as Arabic or Hebrew, an editor may display an arrow differently. Relationship direction is determined by the underlying character sequence, not its visual presentation. The `->` operator always represents an outgoing relationship from the entity described in the current file.
 
 ### Checking a store
 
-A store can be checked by reading its files. In a valid store:
+A store can be validated directly by inspecting its files. In a valid store:
 
-- every link points to a file that exists
-- every relationship line has its matching line in the other file
-- every type and relationship name is listed in the README
-- every thing has one index line
-- dates are real dates, and none starts after it ends
-- every fact marked `!` is struck out
+- Every link resolves to an existing file.
+- Every relationship entry has a corresponding entry at the other end of the relationship.
+- Every entity type and relationship name is defined in the README.
+- Every entity has exactly one index entry.
+- All dates are valid calendar dates, and no date range begins after it ends.
+- Every fact marked with `!` is also struck out.
 
-`tools/graphmd.py check <store>` reports anything that breaks these rules, and `tools/graphmd.py fix <store>` adds missing second lines and index lines. Nothing needs the program: the same checks can be done by hand. [SPEC.md](../SPEC.md) lists every rule.
+The optional checker, `tools/graphmd.py`, provides two commands:
+
+- `tools/graphmd.py check <store>` reports violations of these rules.
+- `tools/graphmd.py fix <store>` adds missing corresponding relationship entries and index entries.
+
+The checker is not required to maintain a valid store. All validation rules can be checked manually or implemented independently. The complete set of rules is defined in [SPEC.md](../SPEC.md).
 
 ## Examples
 

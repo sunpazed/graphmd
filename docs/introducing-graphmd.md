@@ -8,18 +8,22 @@ Main · [Syntax](syntax.md) · [Spec](../SPEC.md) · [Goals](goals.md) · [Appro
 
 ## Introduction
 
-graphmd is a way to write a graph as a folder of plain text files. It is meant as long-term memory for AI agents, and as notes that people can read and edit.
+graphmd is a plain text format for representing a graph as a directory of files. It is designed to serve as long-term memory for AI agents while remaining accessible to people who want to read, understand, and edit its contents.
 
-graphmd is two things:
+graphmd consists of two things:
 
-1. A plain text format for things, the named relationships between them, and when each fact was true.
-2. A short set of rules, copied into every store, that let an agent read and change the graph with nothing but file tools.
+1. A plain text format for representing entities, named relationships between them, and the periods during which facts are true.
+2. A concise set of rules, included in every store, that enables agents to read and modify the graph using only standard file operations.
 
-The [spec](../SPEC.md) gives the details. A small checker exists, but nothing needs it.
+The [specification](../SPEC.md) defines the format and its rules. A lightweight checker is available, but its use is entirely optional.
 
-The main design goal is that a store is as easy to read as possible. A person who has never heard of graphmd should be able to open any file and understand most of it. graphmd is to a graph database what Markdown is to a PDF. A PDF fixes exactly how a document looks, but needs software to make and to read. Markdown is a few conventions for plain text that people read as it is. A graph database answers complex queries quickly, but needs software, and keeps its data in a form people cannot read. graphmd is a few conventions for text files that people and agents read as they are, and that a program can load into a database if one is ever needed.
+The primary design goal is human readability. Someone with no prior knowledge of graphmd should be able to open any file in a store and understand most of its contents.
 
-The easiest way to see what that means is to look at two files from a store.
+graphmd is to a graph database what Markdown is to a PDF. A PDF provides precise control over document presentation but requires software to create and render it. Markdown, by contrast, uses simple plain text conventions that remain readable in their original form.
+
+Similarly, a graph database provides efficient querying and traversal but requires specialised software to access its contents. graphmd uses a small set of conventions for representing graph data in plain text, allowing people and agents to work with it directly. If a graph database is needed, the same data can be loaded into one.
+
+The simplest way to illustrate graphmd is to examine two files from a store.
 
 `people/sam-patel.md`:
 
@@ -46,97 +50,99 @@ Billing, invoicing and the ledger.
 - owned_by <- [[services/billing-api]]
 ```
 
-These files say that Sam Patel, also called Sammy, has been on the Platform team since 1 October 2024. Sam was on the Payments team from February 2022 to the end of September 2024. That line is struck out because it is no longer true. The same fact is written in both files, with the arrow pointing from Sam to the team.
+These files describe Sam Patel, also known as Sammy, who has been a member of the Platform team since 1 October 2024. Sam was previously a member of the Payments team from 1 February 2022 to 30 September 2024. The strikethrough indicates that this relationship is no longer active, while the dates preserve its history.
+
+The relationship between Sam and the Payments team is recorded in both files. The arrows express the same direction, from Sam to the team, regardless of which file the relationship appears in. This allows readers to discover the relationship from either file without searching the rest of the store.
 
 graphmd is free software, available under the terms of a BSD-style open source license. See [LICENSE](../LICENSE) for details.
 
 ## Goals
 
-graphmd is designed for four kinds of reader and writer:
+graphmd is designed for four kinds of readers and writers:
 
-1. Agents with only basic file tools: read a file, read some lines, change a line, create a file. This is the weakest setup it has to work with.
-2. Agents that can also search or run commands, as most coding agents can.
-3. People, using a text editor, GitHub or Obsidian.
-4. Small optional programs, such as a checker, that can be self-coded in a project or inline in code-mode.
+1. Agents with only basic file tools: reading files or individual lines, editing lines, and creating files. This is the minimum set of capabilities graphmd requires.
+2. Agents with additional capabilities, such as search and command execution, as provided by most coding agents.
+3. People using a text editor, GitHub, or Obsidian.
+4. Lightweight, optional programs, such as checkers, which can be implemented within a project or directly in code-mode.
 
-We set eight goals:
+graphmd has eight design goals:
 
-- **It is a graph.** Things have types and properties. Relationships have names, and can carry dates and other details. An agent can follow them in both directions and across several steps.
-- **It is plain text.** Markdown that reads normally on GitHub and in Obsidian, with clean line-by-line diffs in git.
-- **It can be read without instructions.** An agent with no context can open any one file and state its facts correctly. The full rules fit in one short file inside the store.
-- **It is cheap to read.** An agent reads only the files on the path to an answer, so the cost of a lookup does not grow with the store.
-- **It works with basic tools.** Every graph-like operation can be made with file reads and line edits. Search, code-mode and scripts make it faster, but are not required.
-- **It is simple to start.** A new store starts from a single short file that describes its types, its relationships and the rules.
-- **It is safe to change.** Each fact is one line, and facts that change are retained as history, so a update only needs to address a few known lines.
-- **It can be easily checked.** A short program can read a store as a graph and report broken links and missing lines.
+- **It represents a graph.** Entities have types and properties. Relationships have names and can carry dates and other details. Agents can traverse relationships in both directions and across multiple steps.
+- **It is plain text.** Files use Markdown that renders naturally on GitHub and in Obsidian, with clear, line-by-line diffs in Git.
+- **It is self-explanatory.** An agent with no prior knowledge of graphmd should be able to open an individual file and interpret its facts correctly. The complete rules fit in a single, short file within the store.
+- **It is inexpensive to read.** An agent can follow relationships and read only the files relevant to a lookup. The cost of a targeted lookup depends on the files traversed rather than the total size of the store.
+- **It works with basic tools.** All graph operations can be performed through file reads and line edits. Search, code-mode, and scripts can improve efficiency but are not required.
+- **It is easy to initialise.** A new store begins with a single, short file defining its types, relationships, and operating rules.
+- **It is safe to modify.** Each fact occupies a single line, and historical facts are retained rather than overwritten. Updates are therefore localised to a small number of identifiable lines.
+- **It is easy to validate.** A lightweight program can parse a store as a graph and identify structural inconsistencies, broken links, and missing reciprocal relationship entries.
 
-graphmd does not try to replace a graph database for millions of links, many writers at once, transactions or access control. It has no search by meaning and no query language. These are concepts outside of its goals, but can be implemented at the agents discretion.
+graphmd is not intended to replace a graph database for workloads involving millions of relationships, concurrent writers, transactions, or access control. It does not provide semantic search or a query language. These capabilities are outside the scope of the format but can be implemented independently by agents or supporting software as needed.
 
 [goals.md](goals.md) provides more detail, a quantified measure, and a target for each goal. This is evidenced in [What we found](#what-we-found).
 
 ## Philosophy
 
-graphmd is meant to be as easy to read, and as easy for an agent to follow, as possible. Readability comes first. When it conflicts with another goal, readability wins.
+graphmd prioritises human readability and ease of navigation for agents. When readability conflicts with another design goal, readability takes precedence.
 
-The format borrows from things readers (humans and agents) already know:
+The format draws on conventions and concepts already familiar to people and agents:
 
-- **Markdown**, for headings, list items and struck-out text.
-- **Wikis such as Obsidian**, for `[[links]]`.
-- **The N-Triples format**, for one fact per line.
-- **ISO 8601**, for dates and ranges, including a range with no end (`2024-10-01/..`) and an end that is not known (`2022-02-01/`).
-- **Graph databases**, where each record points straight to its neighbours in both directions, so finding and following concepts without search is inexpensive.
-- **Temporal knowledge graphs**, where a fact that stops being true is marked as history, and not deleted.
-- **Memory systems that use a folder of notes**, where an agent reads a small index first and then opens only what it needs. 
+- **Markdown**, for headings, list items, and strikethrough.
+- **Wiki-style linking**, as used in Obsidian, for `[[links]]`.
+- **N-Triples**, for representing each fact on a separate line.
+- **ISO 8601**, for date and interval notation, including open-ended intervals (`2024-10-01/..`) and intervals with an unspecified end date (`2022-02-01/`).
+- **Graph databases**, for direct navigation between related entities in both directions, allowing relationships to be discovered and traversed without searching the store.
+- **Temporal knowledge graphs**, for preserving historical facts rather than deleting them when they cease to be true.
+- **File-based memory systems**, for progressive discovery, where an agent reads a small index first and opens additional files only as needed.
 
-The syntax is made only of ASCII punctuation, chosen to look like what it means:
+The structural syntax uses only ASCII punctuation, chosen to convey its meaning visually:
 
-- `->` points from the thing whose file this is.
-- `<->` joins two things that are related in the same way to each other.
-- `~~struck out~~` reads as no longer true.
-- `=` gives another name.
+- `->` indicates an outgoing relationship from the entity described in the current file.
+- `<-` indicates an incoming relationship to that entity.
+- `<->` indicates a symmetric relationship with the same meaning in both directions.
+- `~~strikethrough~~` indicates a fact that is no longer true.
+- `=` introduces an alternative name.
 - `!` marks a fact that was never true, followed by the reason.
 
-graphmd has no "words" of its own. Every "word" in a store, including type names and relationship names, belongs to the store and can be in any language or script. `Tomás Herrera` is `people/tomás-herrera`, and `田中太郎` is `people/田中太郎`.
+graphmd defines no reserved vocabulary. All type, property, relationship, and detail names are defined by the store and may use any language or writing system. This also applies to entity names and file paths: `Tomás Herrera` can be represented by `people/tomás-herrera`, and `田中太郎` by `people/田中太郎`.
 
 ### Why use it
 
-- **People and agents read the same files.** A store is plain text that anyone can open, read and correct in a text editor, on GitHub or in Obsidian. Models given single files with no instructions at all restated every fact, including its direction and whether it was still true.
-- **It needs no software.** An agent that can only read a file, read some lines, change a line and create a file can follow links, answer questions and record changes. In the tests on generated data, agents with only those tools answered every question and made every expected change.
-- **Following a link backwards takes one read.** Each relationship is written in both files, so a team's file answers "who is on this team?". When each relationship was written only once, an agent with no search needed 58 reads instead of 27 for the same questions.
-- **In the tests, the cost of a question did not grow with the store.** At 901 things, agents read about 5,000 tokens of stored data to answer a set of questions. That is less than at 89 things. The same facts in one JSON lines file took about 107,000 tokens, because the agent had to read the whole file.
-- **It keeps history.** A fact that ends is struck out and keeps its dates. A mistake is marked as never true rather than deleted. A store can say what was true on a given date, and git shows which fact changed and when.
-- **It works in any language.** The syntax is punctuation only. Names, types and relationship names can be in any script.
-- **Mistakes are easy to find.** Each rule is about one line, or a pair of lines, so a short program can check a store. The included checker reports broken links and relationships with a missing second line.
+- **People and agents work with the same files.** A store consists of plain text files that anyone can read and edit in a text editor, on GitHub, or in Obsidian. In testing, models given individual files without instructions correctly interpreted every fact, including relationship direction and whether each fact was still true.
+- **It requires no specialised software.** Agents equipped with only basic file-reading and editing tools can traverse relationships, answer questions, and record changes. In tests using generated data, agents limited to these tools answered every question correctly and made every expected change.
+- **Relationships are directly accessible in both directions.** Each relationship is recorded in both participating files, allowing a team's file to answer "Who is on this team?" without searching the store. When relationships were recorded only once, an agent without search capabilities required 58 file reads instead of 27 to answer the same questions.
+- **Read costs remain low as the store grows.** In testing, agents read approximately 5,000 tokens of stored data to answer a set of questions in a store containing 901 entities—fewer tokens than in a store containing 89 entities. The same data stored in a single JSON Lines file required approximately 107,000 tokens, as the agent had to read the entire file.
+- **It preserves history.** A fact that ceases to be true is struck out while retaining its dates. Incorrect facts are explicitly marked as never having been true rather than deleted. This allows readers to determine what was true at a given date, while Git records when individual facts were modified.
+- **It is language-independent.** The structural syntax consists entirely of ASCII punctuation. Entity names, types, properties, relationships, and details can be expressed in any language or writing system.
+- **It is easy to validate.** Structural rules apply to individual lines or pairs of corresponding lines, making it possible to validate a store with a lightweight program. The included checker identifies broken links and missing corresponding relationship entries.
 
 ### The cost of using a graph
 
-- **Space.** Writing each relationship twice makes a store 1.26 times the size of the same facts in JSON lines.
-- **Reading the rules.** An agent reads the store's README at the start of each session: about 900 tokens of rules, plus the index. The read costs above include this. The full spec, about 7,700 tokens, is needed only to build a store from nothing.
-- **Two edits per change.** Every new or ended relationship changes two files. If a writer forgets one, the store disagrees with itself until the checker finds it.
-- **Building from raw notes is slow.** One agent took 38 minutes and 366 file writes to turn two days of meeting summaries into a store. The store had 1.77 times the words of the summaries, partly because the builder copied prose into notes.
-- **Small sources do not need it.** When everything fits in one reading, an agent can read the source directly. Agents that read every one of the two days of meeting summaries answered all 12 test questions. Agents using the store got 10 or 11 right and the rest partly right, while reading half as much.
-- **No query language.** The agent plans each query and reads one file per step. A question such as "every service with a given property" needs a read of every file of that type.
-- **One writer at a time.** Two agents changing the same file at once can lose a change, and there are no transactions.
-- **Judgement still matters.** The spec gives rules of thumb for what becomes a thing, what becomes a line and what stays as free text, and for copying values from other files. Writers still decide, so two writers can shape the same notes differently. In the meetings test, both agents using the store missed a pair of deadlines that sat in a file's notes. In a store built over a repository's documents, some copied values had lost the comment that changed their meaning.
-- **No search by meaning.** An agent needs a thing's name, or another name listed in the index.
+- **Storage overhead.** Recording each relationship in both participating files increases storage requirements. In testing, a graphmd store was 1.26 times the size of the equivalent data in JSON Lines.
+- **Reading the rules.** An agent reads the store's README at the beginning of each session, consuming approximately 900 tokens of rules, plus the index. The read costs reported above include this overhead. The full specification, approximately 7,700 tokens, is only needed when creating a store from scratch.
+- **Two edits per relationship change.** Creating or ending a relationship requires updating two files. If a writer omits one update, the store becomes inconsistent until the discrepancy is detected and corrected.
+- **Initial construction can be slow.** In testing, one agent took 38 minutes and 366 file writes to construct a store from two days of meeting summaries. The resulting store contained 1.77 times as many words as the original summaries, partly because the agent retained portions of the original prose as notes.
+- **No query language.** Agents plan and execute queries through file reads and relationship traversal. A query such as "Find every service with a given property" requires reading every entity file of that type.
+- **Single-writer operation.** Concurrent modifications to the same file can result in lost updates. The format provides no transaction or concurrency control mechanisms.
+- **Writer judgement remains important.** The specification provides guidelines for deciding what becomes an entity, what becomes a structured fact, what remains free text, and when to copy values between files. These decisions remain with the writer, so different writers may structure the same source material differently. In the meeting summaries test, both agents using the store missed two deadlines recorded in free-text notes. In another test involving repository documentation, some copied values lost accompanying comments that were essential to their interpretation.
+- **No semantic search.** Without additional search capabilities, an agent needs to know an entity's name or an alternative name recorded in the index to locate it.
 
 ### When to use it
 
-graphmd suits memory that:
+graphmd is well suited to memory that:
 
-- people will read and correct, as well as agents
-- will grow past what an agent can read in one go
-- records who relates to what, and since when
-- should live in plain files under version control, with no server
-- maps documents you already have, such as a repository's notes, with a line on each thing naming its document
+- Is maintained, read, and corrected by both people and agents.
+- Grows beyond what an agent can read in a single pass.
+- Records relationships between entities and how those relationships change over time.
+- Needs to remain in plain text files under version control, without a dedicated server.
+- Provides a structured graph over existing documents, such as repository documentation, with each entity referencing its corresponding source document.
 
-It suits less well:
+It is less suitable for:
 
-- a small set of notes an agent can read whole
-- data that many agents write at the same time
-- questions that need counts and filters across thousands of things
+- Small collections of notes that an agent can read in their entirety.
+- Data that requires concurrent writes from multiple agents.
+- Workloads that involve frequent aggregation, filtering, or querying across thousands of entities.
 
-Compared with other common ways to store an agent's memory:
+The following comparison places graphmd alongside other common approaches to storing agent memory:
 
 |                                                      | graphmd                                 | Graph database                    | One JSON lines file                      | Folder of prose notes           |
 | ---------------------------------------------------- | --------------------------------------- | --------------------------------- | ---------------------------------------- | ------------------------------- |
@@ -148,45 +154,35 @@ Compared with other common ways to store an agent's memory:
 | Size, against JSON lines                             | 1.26 times                              | Not tested                        | 1                                        | 0.72 times                      |
 | Complex queries                                      | Planned by the agent, one read per step | One query                         | Read everything                          | Read everything                 |
 
-## Overview
-
-**One thing, one file. One fact, one line.** A file's path is the identity of the thing it describes, and a link is that path. A line is the unit of reading and of editing, so an edit that replaces one line changes one fact.
-
-**Every relationship is written twice.** It appears with `->` in the file it starts from and with `<-` in the other file. A relationship that reads the same both ways, such as "works with", appears with `<->` in both. Writing it twice costs space and a second edit. It means one read of a team's file shows who is in the team, without searching the whole store. An agent with no search can answer "what points at this?" with one read.
-
-**Nothing is deleted.** A fact that stops being true is struck out and keeps its dates. A fact that was never true is struck out and marked `!` with the reason. A store can say what was true on any date.
-
-**The store explains itself.** Its `README.md` holds the rules for reading and changing it, its types, its relationship names and an index of every thing. Pointing an agent at the folder is enough.
-
-**Reads stay small as the store grows.** Each file holds one thing's facts, so its size depends on how many links it has, not on the size of the store. The index is the only file that grows, and it is split by type, then into parts, when it gets long.
-
-**Reading is lenient; writing is careful.** A line that does not match a pattern is kept as text, not treated as an error. Writers follow the rules exactly, and a checker reports what they missed.
-
 ## Requirements
 
-None, beyond a text editor. A store is a folder of UTF-8 text files.
+No specialised software is required. A graphmd store is a directory of UTF-8 plain text files that can be maintained using any text editor.
 
-An agent needs four actions: read a file, read some lines of a file, change a line, and create a file. Search makes some steps faster, but nothing needs it.
+An agent requires four basic file operations: reading a file, reading a range of lines, editing a line, and creating a file. Search can improve efficiency but is not required.
 
-The checker, `tools/graphmd.py`, needs Python 3.9 or later and nothing else. It reports broken links, relationships with no second line, and dates that make no sense. It can add missing second lines and index lines.
+The optional checker, `tools/graphmd.py`, requires `python` and has no external dependencies. It detects broken links, missing corresponding relationship entries, and invalid or inconsistent dates. It can also restore missing relationship and index entries.
 
 ## What we found
 
-We tested graphmd with Claude agents that had no prior context, mostly with only basic file tools. Version 0.4 met all seven targets we set before testing. The details, run by run, are in [results.md](results.md).
+We evaluated graphmd using Claude agents with no prior knowledge of the format, most of which were limited to basic file operations. Version 0.4 met all seven evaluation targets established before testing. Detailed results for each run are available in [results.md](results.md).
 
-- **Accurate.** Agents answered every question in every read run from round 2 on, in stores of 89 and 901 things, including questions held back until the last round.
-- **Cheap to read.** At 901 things, an agent read about 5,000 tokens of stored data for a set of questions: about a twentieth of what it read from the same facts in JSON lines.
-- **Reads do not grow with the store.** A store with ten times as many things cost no more to query.
-- **Basic tools are enough.** Agents made every expected change, in both files, in every write test, and built valid stores from `SPEC.md` alone.
-- **Readable without instructions.** Models given single files with no README restated every fact correctly.
-- **Works on real data.** Stores built from meeting notes and from a repository's documents passed the checker with no errors. On a repository, the store led an agent to related items that grep missed, with fewer tool calls.
+- **Accuracy.** Agents correctly answered every question in every read test across stores containing 89 and 901 entities, including questions withheld until the final round of testing.
+- **Low read costs.** In a store containing 901 entities, an agent read approximately 5,000 tokens of stored data to answer a set of questions — around 5% of the tokens required to answer the same questions using equivalent data in JSON Lines.
+- **Read costs independent of store size in testing.** Increasing the number of entities tenfold did not increase the read cost for the same set of questions.
+- **Basic tools are sufficient.** Agents made every expected change across both participating files in every write test. They also constructed valid stores using the specification alone as their instructions.
+- **Readable without instructions.** Models given individual files without the store's README correctly interpreted every fact.
+- **Applicable to real-world data.** Stores constructed from meeting notes and repository documentation passed validation without errors. In an enterprise knowledge test, graphmd enabled an agent to discover related entities that grep-based searches missed, while requiring much fewer tool calls.
 
-The trade-offs:
+The evaluation also identified several trade-offs:
 
-- **Size.** A store is 1.26 times the size of the same facts in JSON lines, because each relationship is written twice.
-- **Building takes time.** An agent took 38 minutes to build a store from two days of meeting notes.
-- **It is an index, not the whole record.** For a small source that fits in one read, reading the source was as accurate or better. A store that maps documents still sends agents to those documents for detail.
+- **Storage overhead.** A graphmd store was 1.26 times the size of the equivalent data in JSON Lines, reflecting the duplication of relationship entries.
+- **Construction cost.** One agent took 38 minutes to construct a store from two days of meeting notes.
+- **An index, not a replacement for source material.** For small sources that fit within a single read, reading the original material was equally or more accurate. When a store represents a graph over existing documents, agents still need to consult those documents for additional detail.
 
 ## Status
 
-graphmd is a research project. The format is a draft and will change as tests find gaps. All tests so far used Claude models and, apart from the meeting notes and one repository's documents, generated data. No person has yet been asked to read a store and say how readable it is, even though that is the first goal. We plan to ask people who have not seen the project to read sample stores.
+graphmd is a research project. The format remains a draft and will evolve as further testing identifies limitations and gaps in the specification.
+
+All evaluations to date have used Claude models and, with the exception of meeting notes and documentation from one repository, generated data.
+
+Although human readability is the primary design goal, it has not yet been evaluated with human participants. We plan to conduct readability tests with people unfamiliar with graphmd, using sample stores to assess how accurately they interpret the contents without prior instruction.
