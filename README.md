@@ -47,6 +47,8 @@ Senior engineer.
 
 A store's `README.md` holds the rules, the list of types, the list of relationship names and an index of every entity. It is also the seed: a new store starts as a copy of [seed/README.md](seed/README.md) with the types and relationships of its domain filled in.
 
+[docs/syntax.md](docs/syntax.md) explains the syntax with short examples, and [examples/](examples/) holds three complete stores.
+
 ## What we found
 
 See [docs/results.md](docs/results.md) for the full results. In short:
@@ -64,11 +66,17 @@ These tests used Claude models and generated test data, and most conditions ran 
 
 **A store over a repository's documents.** An agent built a store of 272 entities from version 0.5, as a map over the documents in an existing repository, with a `source:` line on each entity. The checker found no errors, and an agent with only file tools answered 8 of 8 questions in 51 reads. A review against the documents found copied values that had lost the comment qualifying them. This led to the guidance in 0.5 on copying values, `<->` in 0.6, and the changes in 0.7. See [docs/results.md](docs/results.md).
 
+**A benchmark of a 0.7 store against grep.** A program built a store of about 320 files over a private repository. Asked the same question, an agent using the store and an agent using grep reached the same answer. The store agent used 45 tool calls and 238k tokens, against 57 and 295k, and found 8 related items that grep missed. It also left the store 22 times, for facts held only in the source files: the store worked as an index to them, not a replacement.
+
+**Two texts of the 0.7 spec.** Haiku built a complete store from each of two texts with the same rules, and answered 16.8 and 17.8 of 18 questions from them, in one run each. The comparison led to the current text, which is shorter, and to five fixes: section links as GitHub writes them, one folder per pair of backticks, items that share a source identifier, kinds of link, and looking up alternative names.
+
 ## Repository layout
 
 | Path                                                       | What it is                                                                                         |
 | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| [docs/goals.md](docs/goals.md)                             | The problem, goals, design parameters and targets                                                  |
+| [docs/introducing-graphmd.md](docs/introducing-graphmd.md) | An introduction: goals, philosophy, pros and cons, and results so far                              |
+| [docs/syntax.md](docs/syntax.md)                           | The syntax explained for people, with short examples                                               |
+| [docs/goals.md](docs/goals.md)                             | The problem, the goals, the design parameters, and a measure and target for each goal              |
 | [docs/prior-art.md](docs/prior-art.md)                     | RelateDB, db.md, Basic Memory, IWE, the MCP memory server, Zep and others                          |
 | [docs/approach.md](docs/approach.md)                       | The design and the reasons for each choice                                                         |
 | [SPEC.md](SPEC.md)                                         | The format, exactly: one file, version 0.7                                                         |
@@ -78,8 +86,6 @@ These tests used Claude models and generated test data, and most conditions ran 
 | [examples/](examples/)                                     | Three example stores: a team's memory, a personal memory, and an 89-entity test store              |
 | [tools/graphmd.py](tools/graphmd.py)                       | Checker and repair tool (Python standard library only)                                             |
 | [tests/](tests/)                                           | Test world, format generators, questions, prompts and scoring scripts                              |
-| [docs/introducing-graphmd.md](docs/introducing-graphmd.md) | An introduction: overview, philosophy and results so far                                           |
-| [docs/syntax.md](docs/syntax.md)                           | The syntax explained for people, with worked examples                                              |
 | [LICENSE](LICENSE)                                         | BSD 3-Clause License                                                                               |
 | [AGENTS.md](AGENTS.md)                                     | Instructions for AI agents working with a store or in this repository                              |
 | `examples-meetings*/`                                      | Real meeting notes, the store built from them and the test materials. Local only: git ignores them |
@@ -95,11 +101,12 @@ mkdir my-memory && cp seed/README.md my-memory/README.md
 
 Or give an agent `SPEC.md` and ask it to create a store in its own folder. Its "Choosing what to record" and "A store that maps other files" sections cover the decisions the format leaves open.
 
-Check a store, and add any missing mirror lines and index lines:
+Check a store, add any missing relationship entries and index entries, count its contents, and show one entity's relationships:
 
 ```sh
 python3 tools/graphmd.py check my-memory
 python3 tools/graphmd.py fix my-memory
+python3 tools/graphmd.py stats my-memory
 python3 tools/graphmd.py show my-memory people/sam-patel
 ```
 
