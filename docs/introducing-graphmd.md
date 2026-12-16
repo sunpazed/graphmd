@@ -4,7 +4,7 @@ Main · [Spec](../SPEC.md) · [Approach](approach.md) · [Results](results.md) �
 
 ## Get it
 
-[SPEC.md](../SPEC.md): version 0.5, draft, December 2026. One file of about 370 lines.
+[SPEC.md](../SPEC.md): version 0.6, draft, December 2026. One file of about 380 lines.
 
 ## Introduction
 
@@ -115,6 +115,7 @@ The format borrows from things readers already know:
 The syntax is made only of ASCII punctuation, chosen to look like what it means:
 
 - `->` points from the thing whose file this is.
+- `<->` joins two things that are related in the same way to each other.
 - `~~struck out~~` reads as no longer true.
 - `=` gives another name.
 - `!` marks a fact that was never true, followed by the reason.

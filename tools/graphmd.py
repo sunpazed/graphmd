@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""graphmd: parse, check and repair a graphmd store (format version 0.4, see SPEC.md).
+"""graphmd: parse, check and repair a graphmd store (format version 0.6, see SPEC.md).
 
 A store is a folder with a README.md (rules, types, relationship names, index)
 and one markdown file per thing, at <type-folder>/<key>.md.
@@ -34,9 +34,9 @@ NAME_RE = re.compile(r"^(?:(?P<word>[^\s=\[\]]+)\s+)?=\s+(?P<value>\S.*)$")     
 CONT_RE = re.compile(r"^" + LINK + r"$")                                         # - [[teams/platform.member_of]]
 PROP_RE = re.compile(r"^(?P<key>[^\s:=\[\]]+):\s+(?P<value>.+)$")
 TAIL_RE = re.compile(r"^(?P<body>.*?)\s*\((?P<details>[^()]*)\)\s*$")
-EDGE_TAIL_RE = re.compile(r"^(?P<rel>[^\s\[\]~]+)\s+(?P<arrow>->|<-)\s+" + LINK + r"(?P<tail>.*)$")
+EDGE_TAIL_RE = re.compile(r"^(?P<rel>[^\s\[\]~]+)\s+(?P<arrow><->|->|<-)\s+" + LINK + r"(?P<tail>.*)$")
 BRACKETS_RE = re.compile(r"^(?:\s*\([^()]*\))*\s*$")                                 # (role: baker) (2025-04/..)
-LOOKS_LIKE_EDGE_RE = re.compile(r"\s(?:->|<-)\s+" + LINK)
+LOOKS_LIKE_EDGE_RE = re.compile(r"\s(?:<->|->|<-)\s+" + LINK)
 
 # Details in brackets.
 DATE_RE = re.compile(r"^\d{4}(?:-\d{2}(?:-\d{2})?)?$")
@@ -51,7 +51,7 @@ INDEX_RE = re.compile(r"^- " + LINK + r"\s*(?P<rest>.*)$")
 TYPE_DECL_RE = re.compile(r"^- `(?P<folder>[^`/]+)/`:?\s*(?P<desc>.*)$")
 REL_DECL_RE = re.compile(r"^- `(?P<rel>[^`/]+)`(?P<rest>.*)$")
 DETAIL_DECL_RE = re.compile(r"^- `(?P<key>[^`/]+):`\s*(?P<desc>.*)$")                  # - `told:` when we learned it
-REL_ENDS_RE = re.compile(r"^\s*(?P<src>(?:`[^`/]+/`[\s,]*)+)->\s*(?P<dst>(?:`[^`/]+/`[\s,]*)+)")
+REL_ENDS_RE = re.compile(r"^\s*(?P<src>(?:`[^`/]+/`[\s,]*)+)(?P<arrow><->|->)\s*(?P<dst>(?:`[^`/]+/`[\s,]*)+)")
 FOLDER_RE = re.compile(r"`([^`/]+)/`")
 POINTER_RE = re.compile(r"^- `(?P<target>[^`]+\.md)`")                          # - `people/index.md`
 PART_RE = re.compile(r"^- `(?P<file>[^`]+/index-[^`]+\.md)`\s*(?P<target>\S*)")   # - `people/index-2.md` hannah-brooks
@@ -241,6 +241,7 @@ class Store:
         self.types = {}          # folder -> description
         self.rels = {}           # relationship name -> description
         self.rel_ends = {}       # relationship -> (source folders, target folders)
+        self.symmetric = set()   # relationships declared with <->, which read the same both ways
         self.detail_keys = {}    # key used in details -> description (optional in a README)
         self.index = {}          # key -> (file, line_no, text after the link)
         self.index_files = []
@@ -302,6 +303,8 @@ class Store:
                     if ends:
                         self.rel_ends[rel] = (set(map(nfc, FOLDER_RE.findall(ends.group("src")))),
                                               set(map(nfc, FOLDER_RE.findall(ends.group("dst")))))
+                        if ends.group("arrow") == "<->":
+                            self.symmetric.add(rel)
                     continue
                 self._index_line(path, i, line)
 
@@ -353,10 +356,12 @@ class Store:
 
     # ---------- graph views ----------
     def edges(self, include_ended=True):
-        """Relationships as (src, rel, dst, fact), read from the `->` lines."""
+        """Relationships as (src, rel, dst, fact), read from the `->` lines.
+
+        A `<->` line reads the same both ways; each file's line gives the link from that thing."""
         for node in self.nodes.values():
             for f in node.facts:
-                if f.kind == "edge" and f.arrow == "->" and (include_ended or f.current):
+                if f.kind == "edge" and f.arrow in ("->", "<->") and (include_ended or f.current):
                     yield node.id, f.rel, f.target, f
         # Relationships that only exist as a `<-` line still count.
         for node in self.nodes.values():
@@ -382,6 +387,7 @@ class Store:
         rel_path = lambda p: os.path.relpath(p, self.root)
         forward = defaultdict(list)   # (src, dst) -> facts with ->
         backward = defaultdict(list)  # (src, dst) -> facts with <-
+        both_ways = defaultdict(list)  # (this, other) -> facts with <->
         names = defaultdict(list)
         folded = defaultdict(list)
         for node in self.nodes.values():
@@ -415,9 +421,22 @@ class Store:
                     continue
                 if self.rels and f.rel not in self.rels:
                     self.problem("error", where, f.line_no, "relationship '%s' is not declared in README.md" % f.rel)
+                tgt_folder = f.target.split("/")[0]
+                if f.rel in self.symmetric and f.arrow != "<->":
+                    self.problem("warning", where, f.line_no,
+                                 "'%s' reads the same both ways; write it with <-> in both files" % f.rel)
+                if f.arrow == "<->" and f.rel in self.rels and f.rel not in self.symmetric:
+                    self.problem("warning", where, f.line_no,
+                                 "'%s' is written with <-> but README.md declares it with ->" % f.rel)
+                if f.rel in self.rel_ends and f.arrow == "<->":
+                    srcs, dsts = self.rel_ends[f.rel]
+                    if not ((node.type_folder in srcs and tgt_folder in dsts) or
+                            (node.type_folder in dsts and tgt_folder in srcs)):
+                        self.problem("error", where, f.line_no, "'%s' joins %s and %s, not %s and %s"
+                                     % (f.rel, " or ".join(sorted(srcs)), " or ".join(sorted(dsts)),
+                                        node.type_folder, tgt_folder))
                 if f.rel in self.rel_ends and f.arrow == "->":
                     srcs, dsts = self.rel_ends[f.rel]
-                    tgt_folder = f.target.split("/")[0]
                     if node.type_folder not in srcs:
                         self.problem("error", where, f.line_no, "'%s' should start from %s, not %s"
                                      % (f.rel, " or ".join(sorted(srcs)), node.type_folder))
@@ -426,12 +445,14 @@ class Store:
                                      % (f.rel, " or ".join(sorted(dsts)), tgt_folder))
                 if f.arrow == "->":
                     forward[(node.id, f.target)].append(f)
-                else:
+                elif f.arrow == "<-":
                     backward[(f.target, node.id)].append(f)
+                else:
+                    both_ways[(node.id, f.target)].append(f)
         # Every -> needs a matching <- in the other file, and the other way round.
         # A store that writes each relationship once (mirrored=False) skips this check.
         if not mirrored:
-            forward, backward = {}, {}
+            forward, backward, both_ways = {}, {}, {}
         for (src, dst), facts in forward.items():
             for f in facts:
                 if not any(b.rel == f.rel and b.mirror_key() == f.mirror_key() for b in backward.get((src, dst), [])):
@@ -444,6 +465,14 @@ class Store:
                 if not any(f.rel == b.rel for f in forward.get((src, dst), [])):
                     self.problem("error", rel_path(b.path), b.line_no,
                                  "missing mirror line in %s.md: '- %s -> [[%s]]'" % (src, b.rel, dst))
+        # A <-> line needs the same <-> line, pointing back, in the other file.
+        for (this, other_id), facts in both_ways.items():
+            for f in facts:
+                back = [g for g in both_ways.get((other_id, this), []) if g.rel == f.rel]
+                if not any(g.mirror_key() == f.mirror_key() for g in back):
+                    msg = ("line differs from its mirror in %s line %d" % (rel_path(back[0].path), back[0].line_no)) \
+                        if back else ("missing mirror line in %s.md: '- %s <-> [[%s]]'" % (other_id, f.rel, this))
+                    self.problem("error", rel_path(f.path), f.line_no, msg)
         for target, (where, line_no, _) in self.index.items():
             if target not in self.nodes:
                 self.problem("error", where, line_no, "index lists [[%s]] but there is no file %s.md" % (target, target))
@@ -479,7 +508,7 @@ class Store:
                 if not mirrored or f.kind != "edge" or f.target not in self.nodes:
                     continue
                 other = self.nodes[f.target]
-                want_arrow = "<-" if f.arrow == "->" else "->"
+                want_arrow = MIRROR_ARROW[f.arrow]
                 if any(g.kind == "edge" and g.arrow == want_arrow and g.rel == f.rel and g.target == node.id
                        for g in other.facts):
                     continue
@@ -532,9 +561,11 @@ class Store:
         return target, line
 
 
+MIRROR_ARROW = {"->": "<-", "<-": "->", "<->": "<->"}
+
+
 def mirror_line(f, this_id):
-    arrow = "<-" if f.arrow == "->" else "->"
-    body = "%s %s [[%s]]" % (f.rel, arrow, this_id)
+    body = "%s %s [[%s]]" % (f.rel, MIRROR_ARROW[f.arrow], this_id)
     if f.ended:
         body = "~~%s~~" % body
     if f.details:
@@ -620,7 +651,8 @@ def main(argv):
         print("%d errors, %d warnings, %d things" % (errors, len(problems) - errors, len(store.nodes)))
         return 1 if errors else 0
     if cmd == "stats":
-        edges = list(store.edges())
+        # A <-> link has a line in each file but is one relationship.
+        edges = [e for e in store.edges() if e[3].arrow != "<->" or e[0] <= e[2]]
         print("things: %d" % len(store.nodes))
         print("relationships: %d (%d current)" % (len(edges), sum(1 for e in edges if e[3].current)))
         print("properties: %d" % sum(1 for n in store.nodes.values() for f in n.facts if f.kind == "prop"))
@@ -637,9 +669,10 @@ def main(argv):
             return 1
         print("# %s  (%s)" % (node.title, node.id))
         for r, d, f in store.out(node.id, current=False):
-            print("  %s%s -> %s %s" % ("(ended) " if f.ended else "", r, d, render_details(f.details)))
+            print("  %s%s %s %s %s" % ("(ended) " if f.ended else "", r, f.arrow, d, render_details(f.details)))
         for r, s, f in store.into(node.id, current=False):
-            print("  %s%s <- %s %s" % ("(ended) " if f.ended else "", r, s, render_details(f.details)))
+            if f.arrow != "<->":
+                print("  %s%s <- %s %s" % ("(ended) " if f.ended else "", r, s, render_details(f.details)))
         return 0
     if cmd == "fix":
         for c in store.fix(mirrored):

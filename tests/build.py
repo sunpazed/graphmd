@@ -165,13 +165,15 @@ def gm_index_line(nid):
 
 
 GM1_CHANGES = [  # the seed's rules, changed for a store that writes each relationship once
-    ("- Every relationship is written in both files, with `->` in one and `<-` in the other.\n",
+    ("- Every relationship is written in both files: with `->` in one and `<-` in the other, or with `<->` in both.\n",
      "- Each relationship is written once, in the file of the thing it starts from. To find what links to a thing, "
      "search the store for its link, such as `[[teams/design]]`.\n"),
     ("  - `- member_of <- [[people/ada-park]]` is a relationship from another thing to this thing. In `teams/design.md` "
      "it means \"Ada Park is a member of the design team\".\n", ""),
+    ("  - `- works_with <-> [[people/inês-silva]]` is a relationship that reads the same both ways.\n", ""),
     ("2. To add a relationship, add the `->` line to the file of the thing it starts from, and the matching `<-` line to "
-     "the other file. The two lines are the same except for the arrow and the link.",
+     "the other file. The two lines are the same except for the arrow and the link. If the relationship reads the "
+     "same both ways, add a `<->` line to both files.",
      "2. To add a relationship, add a `->` line to the file of the thing it starts from."),
     (", in both files. Then add the new fact.", ". Then add the new fact."),
     ("at the end of its brackets, in both files:", "at the end of its brackets:"),

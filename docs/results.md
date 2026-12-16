@@ -530,3 +530,27 @@ Considered and not changed:
 - **A rule for commas inside details.** Rejected: the writer rewords the comment instead.
 
 SPEC.md is now 370 lines.
+
+## Version 0.6: relationships that read the same both ways
+
+Made on 2026-12-16, from the same store of 272 things.
+
+**What happened.** The spec said a relationship that reads the same both ways, such as `related_to`, is written like any other: `->` in one file and `<-` in the other. It did not say to record it only once. The store recorded 12 of its 86 `related_to` links twice, once from each side, so a file could hold both `related_to -> [[x]]` and `related_to <- [[x]]`. The agent that read the store with no instructions asked whether that was one link or two.
+
+**Change.** Such a relationship is now written with `<->`, the same way in both files:
+
+```
+people/sam-patel.md    - works_with <-> [[people/alice-chen]] (2024-10-01/..)
+people/alice-chen.md   - works_with <-> [[people/sam-patel]] (2024-10-01/..)
+```
+
+Its README line also uses `<->` between the types. Each line reads correctly in its own file, no side has to be chosen for `->`, and there is no reverse line to add by mistake.
+
+**Other ways considered:**
+
+- **Mark it in the README only,** and keep `->` and `<-` in the files. This would have avoided a format change, but a person reading a file would still see two arrows and not know they mean the same.
+- **Other symbols.** Graphviz DOT and Cypher use `--` for a link with no direction, and ISO GQL uses `~`. `<->` was chosen because it extends the `->` and `<-` a reader already knows, D2 uses it the same way, and `--` reads as a dash in Markdown. RDF and OWL declare such a relationship once in the schema (`owl:SymmetricProperty`), and Neo4j stores it once in either direction. Both match recording it once.
+
+**Checker.** It reads `<->`, checks that the other file has the same line, adds a missing one with `fix`, and warns when a relationship's arrow does not match its README line. Stores that wrote these relationships with `->` and `<-` still read correctly. A test covers each case.
+
+SPEC.md is now 381 lines.

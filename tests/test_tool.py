@@ -233,6 +233,54 @@ def main():
         assert f.details["told"] == "Marco 2026-11-02" and f.details["from"] == "2025-03", f.details
         print("ok  keys declared for details, a ! alone in its brackets, and where a fact came from")
 
+        # 14. A relationship that reads the same both ways is written with <-> in both files.
+        root7 = os.path.join(tmp, "both-ways")
+        for folder in ("people", "teams"):
+            os.makedirs(os.path.join(root7, folder))
+        files = {
+            "README.md": open(os.path.join(HERE, "..", "seed", "README.md"), encoding="utf-8").read()
+            + "\n### people\n\n- [[people/ada-park]] Ada Park: designer.\n- [[people/inês-silva]] Inês Silva: engineer.\n"
+            + "\n### teams\n\n- [[teams/design]] Design: the design team.\n",
+            "people/ada-park.md": "# Ada Park\nDesigner.\n\n- works_with <-> [[people/inês-silva]] (2024-10-01/..)\n"
+                                  "- member_of -> [[teams/design]]\n",
+            "people/inês-silva.md": "# Inês Silva\nEngineer.\n\n- works_with <-> [[people/ada-park]] (2024-10-01/..)\n",
+            "teams/design.md": "# Design\nThe design team.\n\n- member_of <- [[people/ada-park]]\n"}
+        for name, text in files.items():
+            with open(os.path.join(root7, name), "w", encoding="utf-8") as fh:
+                fh.write(text)
+        ada, ines, design = (os.path.join(root7, f) for f in ("people/ada-park.md", "people/inês-silva.md", "teams/design.md"))
+        store = graphmd.Store(root7)
+        assert store.symmetric == {"works_with"} and not store.check(), (store.symmetric, store.problems)
+        assert [(r, d) for r, d, f in store.out("people/ada-park", "works_with")] == [("works_with", "people/inês-silva")]
+        assert [(r, d) for r, d, f in store.out("people/inês-silva", "works_with")] == [("works_with", "people/ada-park")]
+        # A missing <-> line is found, and fix adds it with the same details.
+        edit(ines, lambda t: t.replace("- works_with <-> [[people/ada-park]] (2024-10-01/..)\n", ""))
+        assert any("'- works_with <-> [[people/ada-park]]'" in p[3] for p in errors(root7)), errors(root7)
+        assert graphmd.Store(root7).fix() == ["people/inês-silva.md: - works_with <-> [[people/ada-park]] (2024-10-01/..)"]
+        assert not errors(root7), errors(root7)
+        # The two lines must have the same details.
+        edit(ines, lambda t: t.replace("(2024-10-01/..)", "(2024-11-01/..)"))
+        assert any("differs from its mirror" in p[3] for p in errors(root7)), errors(root7)
+        edit(ines, lambda t: t.replace("(2024-11-01/..)", "(2024-10-01/..)"))
+        # Written with -> and <- although the README declares <->: readable, but a warning.
+        edit(ada, lambda t: t.replace("works_with <->", "works_with ->"))
+        edit(ines, lambda t: t.replace("works_with <->", "works_with <-"))
+        probs = graphmd.Store(root7).check()
+        assert not [p for p in probs if p[0] == "error"] and \
+            sum("reads the same both ways" in p[3] for p in probs) == 2, probs
+        edit(ada, lambda t: t.replace("works_with ->", "works_with <->"))
+        edit(ines, lambda t: t.replace("works_with <-", "works_with <->"))
+        # Written with <-> although the README declares ->: a warning.
+        edit(ada, lambda t: t.replace("member_of -> [[teams/design]]", "member_of <-> [[teams/design]]"))
+        edit(design, lambda t: t.replace("member_of <- [[people/ada-park]]", "member_of <-> [[people/ada-park]]"))
+        probs = graphmd.Store(root7).check()
+        assert not [p for p in probs if p[0] == "error"] and any("declares it with ->" in p[3] for p in probs), probs
+        # A <-> line still joins only the types its declaration gives.
+        edit(ada, lambda t: t + "- works_with <-> [[teams/design]]\n")
+        edit(design, lambda t: t + "- works_with <-> [[people/ada-park]]\n")
+        assert any("'works_with' joins" in p[3] for p in errors(root7)), errors(root7)
+        print("ok  relationships that read the same both ways, written with <-> in both files")
+
         # 13. The seed is the template in SPEC.md, word for word.
         with open(os.path.join(HERE, "..", "SPEC.md"), encoding="utf-8") as fh:
             spec = fh.read()
