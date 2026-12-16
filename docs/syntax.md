@@ -1,6 +1,6 @@
 # graphmd: Syntax
 
-[Main](introducing-graphmd.md) · Syntax · [Spec](../SPEC.md) · [Goals](goals.md) · [Approach](approach.md) · [Results](results.md) · [Prior art](prior-art.md) · [License](../LICENSE)
+[Main](../README.md) · Syntax · [Spec](../SPEC.md) · [Goals](goals.md) · [Approach](approach.md) · [Results](results.md) · [Prior art](prior-art.md) · [License](../LICENSE)
 
 This page explains graphmd's syntax, with worked examples. It describes version 0.7. [SPEC.md](../SPEC.md) is the complete and exact definition: where the two differ, SPEC.md takes precedence.
 

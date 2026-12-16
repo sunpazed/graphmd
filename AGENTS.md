@@ -15,18 +15,18 @@ Read the store's `README.md` first. It holds the rules for reading and changing 
 
 This repository is a research project about the format. The docs record what was tested and found, round by round.
 
-| Path                          | What it is                                                                                  |
-| ----------------------------- | ------------------------------------------------------------------------------------------- |
-| `SPEC.md`                     | The format, version 0.7. Its last section is the template copied into every store's README. |
-| `seed/README.md`              | The template, word for word; a test checks this.                                            |
-| `docs/introducing-graphmd.md` | The introduction: goals, philosophy, pros and cons, results.                                |
-| `docs/syntax.md`              | The syntax for people, with short examples taken from `examples/`.                          |
-| `docs/goals.md`               | The goals, and a measure and target for each.                                               |
-| `docs/results.md`             | What each round and benchmark showed, and what changed. Add new results here.               |
-| `docs/tests.md`               | How the tests work.                                                                         |
-| `examples/`                   | Three example stores. Every one must pass the checker; a test checks this.                  |
-| `tools/graphmd.py`            | The checker: `check`, `fix`, `stats` and `show`. Python standard library only.              |
-| `tests/`                      | The test worlds, the store generator, questions, prompts and scorers.                       |
+| Path               | What it is                                                                                                  |
+| ------------------ | ----------------------------------------------------------------------------------------------------------- |
+| `SPEC.md`          | The format, version 0.7. Its last section is the template copied into every store's README.                 |
+| `seed/README.md`   | The template, word for word; a test checks this.                                                            |
+| `README.md`        | The introduction (goals, philosophy, pros and cons, results), then the repository layout and how to use it. |
+| `docs/syntax.md`   | The syntax for people, with short examples taken from `examples/`.                                          |
+| `docs/goals.md`    | The goals, and a measure and target for each.                                                               |
+| `docs/results.md`  | What each round and benchmark showed, and what changed. Add new results here.                               |
+| `docs/tests.md`    | How the tests work.                                                                                         |
+| `examples/`        | Three example stores. Every one must pass the checker; a test checks this.                                  |
+| `tools/graphmd.py` | The checker: `check`, `fix`, `stats` and `show`. Python standard library only.                              |
+| `tests/`           | The test worlds, the store generator, questions, prompts and scorers.                                       |
 
 When the template in `SPEC.md` changes, update everything that copies or quotes it:
 
