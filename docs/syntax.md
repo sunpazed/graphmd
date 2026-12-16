@@ -110,7 +110,7 @@ If two entities would get the same key, add a word that tells them apart: `peopl
 
 ### Name, summary and free text
 
-Here's an example of Sam Patel;
+Here's an example of Sam Patel:
 
 `people/sam-patel.md`:
 
@@ -529,10 +529,12 @@ A store can be validated directly by inspecting its files. In a valid store:
 - All dates are valid calendar dates, and no date range begins after it ends.
 - Every fact marked with `!` is also struck out.
 
-The optional checker, `tools/graphmd.py`, provides two commands:
+The optional checker, `tools/graphmd.py`, provides four commands:
 
 - `tools/graphmd.py check <store>` reports violations of these rules.
 - `tools/graphmd.py fix <store>` adds missing corresponding relationship entries and index entries.
+- `tools/graphmd.py stats <store>` reports the number of entities, properties and relationships.
+- `tools/graphmd.py show <store> <key>` lists an entity's relationships in both directions.
 
 The checker is not required to maintain a valid store. All validation rules can be checked manually or implemented independently. The complete set of rules is defined in [SPEC.md](../SPEC.md).
 
