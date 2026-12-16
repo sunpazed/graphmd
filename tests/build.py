@@ -66,14 +66,14 @@ def fold_latin(text):
 
 
 def make_key(name, style="A"):
-    """The key rule in SPEC.md: lower case; spaces, dots and characters some systems forbid become '-',
+    """The key rule in SPEC.md: lower case; spaces, '_', dots and characters some systems forbid become '-',
     with several in a row written as one; other punctuation is left out; letters (with their marks) and
     digits are kept."""
     out = []
     for ch in unicodedata.normalize("NFC", name).lower():
-        if ch.isspace() or ch in './\\:*?"<>|':
+        if ch.isspace() or ch in '_./\\:*?"<>|':
             out.append("-")
-        elif ch in "-_" or unicodedata.category(ch)[0] in "LNM":
+        elif ch == "-" or unicodedata.category(ch)[0] in "LNM":
             out.append(ch)
     k = re.sub(r"-{2,}", "-", "".join(out)).strip("-")
     return fold_latin(k) if style in ("B", "C") else k
@@ -228,7 +228,7 @@ def gm_readme(mirrored):
         out.append("The index is split by type. Open the file listed for the type you need.")
         out.append("")
         for folder in TYPES:
-            out.append("- `%s/index.md`" % folder)
+            out.append("- `%s/_index.md`" % folder)
         return "\n".join(out).rstrip("\n") + "\n"
     out.append("One line per thing, under a heading for its type: link, name, other names after `=`, and summary.")
     out.append("")
@@ -244,7 +244,7 @@ def write_split_index(root, folder):
     ids = sorted((nid for nid in N if nid.startswith(folder + "/")), key=key)
     head = "# %s\n\nEvery thing in `%s/`, one per line: link, name, other names and summary.\n\n" % (folder, folder)
     if len(ids) <= SPLIT_AT:
-        with open(os.path.join(root, folder, "index.md"), "w", encoding="utf-8") as fh:
+        with open(os.path.join(root, folder, "_index.md"), "w", encoding="utf-8") as fh:
             fh.write(head + "\n".join(gm_index_line(n) for n in ids) + "\n")
         return
     lines = ["# %s" % folder, "",
@@ -252,14 +252,14 @@ def write_split_index(root, folder):
              "up to the next part's first key." % folder, ""]
     for i in range(0, len(ids), SPLIT_AT):
         part, members = i // SPLIT_AT + 1, ids[i:i + SPLIT_AT]
-        lines.append("- `%s/index-%d.md` %s" % (folder, part, key(members[0]).split("/", 1)[1]))
-        with open(os.path.join(root, folder, "index-%d.md" % part), "w", encoding="utf-8") as fh:
+        lines.append("- `%s/_index-%d.md` %s" % (folder, part, key(members[0]).split("/", 1)[1]))
+        with open(os.path.join(root, folder, "_index-%d.md" % part), "w", encoding="utf-8") as fh:
             fh.write(head + "\n".join(gm_index_line(n) for n in members) + "\n")
     named = [nid for nid in ids if N[nid]["aka"]]
     if named:
         lines += ["", "Other names, with the thing each one belongs to:", ""]
         lines += ["- %s = [[%s]]" % (a, key(nid)) for nid in named for a in N[nid]["aka"]]
-    with open(os.path.join(root, folder, "index.md"), "w", encoding="utf-8") as fh:
+    with open(os.path.join(root, folder, "_index.md"), "w", encoding="utf-8") as fh:
         fh.write("\n".join(lines) + "\n")
 
 

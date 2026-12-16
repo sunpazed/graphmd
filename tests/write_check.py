@@ -67,11 +67,11 @@ NEW_PERSON_FACTS = [
 def index_part(root, key):
     """The index part that should list a key, if the type's index is split into parts."""
     folder, name = key.split("/", 1)
-    path = os.path.join(root, folder, "index.md")
+    path = os.path.join(root, folder, "_index.md")
     if not os.path.exists(path):
         return None
     with open(path, encoding="utf-8") as fh:
-        parts = re.findall(r"^- `(%s/index-\d+\.md)` (\S+)" % re.escape(folder), fh.read(), re.M)
+        parts = re.findall(r"^- `(%s/_index-\d+\.md)` (\S+)" % re.escape(folder), fh.read(), re.M)
     before = [f for f, first in parts if first <= name]
     return (before[-1] if before else parts[0][0]) if parts else None
 

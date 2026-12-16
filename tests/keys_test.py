@@ -32,7 +32,7 @@ def use(style):
     build._KEYS.clear()
 
 
-TEMPLATE_KEY_RULE = ("Its file name is its name in lower case, with `-` in place of spaces, dots and the characters "
+TEMPLATE_KEY_RULE = ("Its file name is its name in lower case, with `-` in place of spaces, `_`, dots and the characters "
                      "`/ \\ : * ? \" < > |`, and without other punctuation. Keep accents and letters of other scripts: "
                      "Ada Park is `people/ada-park.md` and Inês Silva is `people/inês-silva.md`.")
 KEY_RULES = {  # each store's README states its own option, with names that are not in the store

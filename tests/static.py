@@ -82,11 +82,11 @@ def read_cost(paths):
     def index_files(fmt, nid):
         """For a store whose index is split: the type's index, and the part that lists this thing."""
         folder = nid.split("/")[0]
-        if (fmt, folder + "/index.md") not in sizes:
+        if (fmt, folder + "/_index.md") not in sizes:
             return set()
-        files = {folder + "/index.md"}
-        with open(os.path.join(paths[fmt], folder, "index.md"), encoding="utf-8") as fh:
-            parts = re.findall(r"^- `(%s/index-\d+\.md)` (\S+)" % re.escape(folder), fh.read(), re.M)
+        files = {folder + "/_index.md"}
+        with open(os.path.join(paths[fmt], folder, "_index.md"), encoding="utf-8") as fh:
+            parts = re.findall(r"^- `(%s/_index-\d+\.md)` (\S+)" % re.escape(folder), fh.read(), re.M)
         before = [f for f, first in parts if first <= key(nid).split("/", 1)[1]]
         if parts:
             files.add(before[-1] if before else parts[0][0])

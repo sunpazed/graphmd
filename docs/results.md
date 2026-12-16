@@ -554,3 +554,19 @@ Its README line also uses `<->` between the types. Each line reads correctly in 
 **Checker.** It reads `<->`, checks that the other file has the same line, adds a missing one with `fix`, and warns when a relationship's arrow does not match its README line. Stores that wrote these relationships with `->` and `<-` still read correctly. A test covers each case.
 
 SPEC.md is now 381 lines.
+
+## Version 0.7: index file names, events, continuation files and other names
+
+Made on 2026-12-16, from five points an agent raised when it read the 0.6 spec. Each was correct.
+
+| #   | What the agent found                                                                                                      | Change                                                                                                                                                                                      |
+| --- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | An example had an end date in the past but was not struck out, against the spec's own rule                                | The example is struck out                                                                                                                                                                   |
+| 2   | A fact with one date, such as a meeting, would have to be struck out once the day passed, which reads as "no longer true" | A fact with one date records something that happened, and is not struck out. A link to an event that lasts several days takes its dates from the event. The checker already worked this way |
+| 3   | A thing named "Index" would have the same file name as a type's index file                                                | Index files are now `_index.md` and `_index-1.md`, `_index-2.md` and so on. The key rule turns `_` into `-`, so no key starts with `_`                                                      |
+| 4   | The spec did not say what a continuation file looks like                                                                  | It starts with the thing's `# ` line and a line saying what it holds, as the one continuation file in the reviewed store already did                                                        |
+| 5   | The spec did not say how to list several other names in an index line                                                     | Each other name follows its own ` = `, as the checker and the reviewed store already wrote them                                                                                             |
+
+Point 3 also found a bug in the checker: it treated any file whose name started with `index-`, such as `index-linked-bonds.md`, as part of the index, and ignored its facts. Only `_index-` followed by a number now counts. A folder that still has an `index.md` from before 0.7 is read as before, with a warning to rename it.
+
+The renaming changes the format, so this is version 0.7. A new tool test covers each change, and the generated test stores now use `_index` names. SPEC.md is now 382 lines.

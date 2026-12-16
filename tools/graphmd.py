@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""graphmd: parse, check and repair a graphmd store (format version 0.6, see SPEC.md).
+"""graphmd: parse, check and repair a graphmd store (format version 0.7, see SPEC.md).
 
 A store is a folder with a README.md (rules, types, relationship names, index)
 and one markdown file per thing, at <type-folder>/<key>.md.
@@ -53,8 +53,9 @@ REL_DECL_RE = re.compile(r"^- `(?P<rel>[^`/]+)`(?P<rest>.*)$")
 DETAIL_DECL_RE = re.compile(r"^- `(?P<key>[^`/]+):`\s*(?P<desc>.*)$")                  # - `told:` when we learned it
 REL_ENDS_RE = re.compile(r"^\s*(?P<src>(?:`[^`/]+/`[\s,]*)+)(?P<arrow><->|->)\s*(?P<dst>(?:`[^`/]+/`[\s,]*)+)")
 FOLDER_RE = re.compile(r"`([^`/]+)/`")
-POINTER_RE = re.compile(r"^- `(?P<target>[^`]+\.md)`")                          # - `people/index.md`
-PART_RE = re.compile(r"^- `(?P<file>[^`]+/index-[^`]+\.md)`\s*(?P<target>\S*)")   # - `people/index-2.md` hannah-brooks
+POINTER_RE = re.compile(r"^- `(?P<target>[^`]+\.md)`")                          # - `people/_index.md`
+PART_RE = re.compile(r"^- `(?P<file>[^`]+/_?index-\d+\.md)`\s*(?P<target>\S*)")  # - `people/_index-2.md` hannah-brooks
+INDEX_FILE_RE = re.compile(r"^_?index(?:-\d+)?\.md$")    # _index.md, _index-2.md; before 0.7, index.md and index-2.md
 OTHER_NAME_RE = re.compile(r"^- (?P<name>.+?) = " + LINK + r"\s*$")              # - Ally = [[people/alice-chen]]
 
 THING_LINES = 80
@@ -261,11 +262,20 @@ class Store:
             fpath = os.path.join(self.root, folder)
             if folder.startswith(".") or not os.path.isdir(fpath):
                 continue
-            for name in sorted(os.listdir(fpath)):
+            names = sorted(os.listdir(fpath))
+            new_style = any(INDEX_FILE_RE.match(n) and n.startswith("_") for n in names)
+            for name in names:
                 if not name.endswith(".md"):
                     continue
-                if name in ("README.md", "index.md") or name.startswith("index-"):
+                old_style = INDEX_FILE_RE.match(name) and not name.startswith("_") and not new_style
+                if name == "README.md" or (INDEX_FILE_RE.match(name) and name.startswith("_")) or old_style:
                     self._load_index_file(os.path.join(fpath, name))
+                    if old_style:
+                        self.problem("warning", folder + "/" + name, 0,
+                                     "since graphmd 0.7 index files start with _: rename it to _%s" % name)
+                    continue
+                if name.startswith("_"):
+                    self.problem("warning", folder + "/" + name, 0, "file name starts with _ but is not an index file")
                     continue
                 key = nfc(folder + "/" + name[:-3])
                 if key != folder + "/" + name[:-3]:
@@ -279,6 +289,11 @@ class Store:
             base = key.split(".", 1)[0]
             if base in self.nodes:
                 self._load_facts(self.nodes[base], self.files[key])
+                with open(self.files[key], encoding="utf-8") as fh:
+                    first = next((l for l in fh if l.strip()), "")
+                if not first.startswith("# "):
+                    self.problem("error", os.path.relpath(self.files[key], self.root), 1,
+                                 "continuation file does not start with a '# ' line")
             else:
                 self.problem("error", os.path.relpath(self.files[key], self.root), 0,
                              "continuation file for [[%s]], which has no file" % base)
@@ -526,9 +541,10 @@ class Store:
         """Add an index line for a thing in the file where this store keeps its type's index.
 
         - Small store: under the `### <folder>` heading in README.md, added if missing.
-        - Index split by type: in `<folder>/index.md`, created (with a line in README.md) if missing.
+        - Index split by type: in `<folder>/_index.md`, created (with a line in README.md) if missing.
         - Index split into parts: in the part whose first key comes at or before this key.
-          Other names also go in `<folder>/index.md`.
+          Other names also go in `<folder>/_index.md`.
+        A folder that still has an `index.md` from before 0.7 keeps using it.
         Returns the file changed and the line added."""
         folder, name = node.id.split("/", 1)
         title = node.title or node.id
@@ -537,8 +553,12 @@ class Store:
         if node.summary:
             line += ": " + node.summary[0]
         readme = os.path.join(self.root, "README.md")
-        type_index = os.path.join(self.root, folder, "index.md")
-        parts = [f for f in os.listdir(os.path.join(self.root, folder)) if f.startswith("index-") and f.endswith(".md")]
+        folder_path = os.path.join(self.root, folder)
+        old = os.path.exists(os.path.join(folder_path, "index.md")) and \
+            not os.path.exists(os.path.join(folder_path, "_index.md"))
+        stem = "index" if old else "_index"
+        type_index = os.path.join(folder_path, stem + ".md")
+        parts = [f for f in os.listdir(folder_path) if re.match(r"^%s-\d+\.md$" % stem, f)]
         if parts and os.path.exists(type_index):
             with open(type_index, encoding="utf-8") as fh:
                 listed = [m for m in (PART_RE.match(l.rstrip("\n")) for l in fh) if m]
@@ -551,7 +571,7 @@ class Store:
             target = type_index
         elif self.index_files:  # other types keep their index in their own folder, so this one does too
             new_index_file(type_index, folder)
-            insert_sorted(readme, "- `%s/index.md`" % folder, "%s/index.md" % folder, POINTER_RE)
+            insert_sorted(readme, "- `%s/%s.md`" % (folder, stem), "%s/%s.md" % (folder, stem), POINTER_RE)
             self.index_files.append(type_index)
             target = type_index
         else:

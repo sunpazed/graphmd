@@ -1,6 +1,6 @@
 # graphmd
 
-Version 0.6, draft. This file is the whole specification. It needs no other file, program or tool.
+Version 0.7, draft. This file is the whole specification. It needs no other file, program or tool.
 
 graphmd is a way to write a graph (things, and named relationships between them) as a folder of plain text files. It is meant as long-term memory for AI agents, and as notes that people can read and edit.
 
@@ -76,7 +76,7 @@ company-memory/
     payments.md
 ```
 
-Each folder holds one type of thing. Each thing's file is `<folder>/<name>.md`. Folders do not nest.
+Each folder holds one type of thing. Each thing's file is `<folder>/<name>.md`. Folders do not nest. A file whose name starts with `_`, such as `people/_index.md`, holds part of the index, not a thing (see [Growing](#growing)). No key starts with `_`.
 
 ## A thing's file
 
@@ -113,7 +113,7 @@ A fact can end with details in brackets, separated by `, `:
 ```
 - member_of -> [[teams/platform]] (2024-10-01/..)
 - ~~member_of -> [[teams/payments]]~~ (2022-02-01/2024-09-30)
-- works_on -> [[projects/eta-v2]] (2025-03/2025-11, role: reviewer)
+- ~~works_on -> [[projects/eta-v2]]~~ (2025-03/2025-11, role: reviewer)
 - met -> [[people/ruth-abara]] (2026-11-03)
 - knows -> [[people/alice-chen]] (2015/.., met at university)
 - ~~managed_by -> [[people/yuki-sato]]~~ (2023-01-01/.. ! entered for the wrong customer)
@@ -125,7 +125,7 @@ A fact can end with details in brackets, separated by `, `:
 | `2024-10-01/..`         | True from that day on. It has not ended, and no end is planned.                                                                                                                                                                                    |
 | `2022-02-01/`           | True from that day until a day that is not known. On a struck-out fact, it ended on that day. On a fact that is not struck out, it will end on that day: a guest who arrives on the 24th and has not said when they will leave is `(2026-12-24/)`. |
 | `/2024-09-30`           | True until that day, from a day that is not known.                                                                                                                                                                                                 |
-| `2026-11-03`            | True on that day only.                                                                                                                                                                                                                             |
+| `2026-11-03`            | Happened on that day, such as a meeting. It stays true as a record, so it is not struck out when the day has passed.                                                                                                                               |
 | `! <reason>`            | The fact was never true. It comes last, after a space or `, `, or alone in the brackets. Everything after `!` is the reason, commas included.                                                                                                      |
 | `<key>: <value>`        | Any other detail, in the store's own words.                                                                                                                                                                                                        |
 | Other words             | A remark about the fact, such as `met at university`. Only after a relationship's link.                                                                                                                                                            |
@@ -153,6 +153,7 @@ A property that changes is handled the same way. The old value is struck out, an
 
 - A fact that is not struck out is true now, or will be true from its start date. If its range ends with `/`, it ends on a day the store does not know yet: `(2026-12-24/)`.
 - A struck-out fact is no longer true. If the day it ended is not known, its range ends with `/`: `(2022-02-01/)`.
+- A fact with one date records something that happened on that day. It is not struck out when the day has passed.
 - A struck-out fact marked `!` was never true. It keeps the dates it was recorded with, even an open end.
 - Correcting the spelling of a fact is not a change in what is true. Fix it in place.
 
@@ -190,7 +191,7 @@ A store's `README.md` is its entry point. It holds, in the store's own language 
 3. One line per type: ``- `people/`: a person. Properties: `role`, `email`.`` A property can list the words it takes, so that every writer uses the same ones: ``Properties: `role`, `level` (junior, senior, lead).``
 4. One line per relationship name, with the types it joins and its meaning: ``- `member_of` `people/` -> `teams/`: is a member of the team. From the team: has member.`` When a side can be more than one type, list them with spaces: `` `services/` `datastores/` ``. A relationship that reads the same both ways has `<->` between the types.
 5. Optionally, one line per key used in details, with what it means: ``- `told:` when, and from whom, the store learned the fact.``
-6. The index: one line per thing, grouped under a heading for each type: `- [[people/sam-patel]] Sam Patel = Sammy: senior engineer.` After the link comes the name, the other names after `=`, and after `: ` the summary. A name should not contain `: `, so that the summary is easy to find. When the index is split, this part holds one line per type instead (see [Growing](#growing)).
+6. The index: one line per thing, grouped under a heading for each type: `- [[people/sam-patel]] Sam Patel = Sammy = S. Patel: senior engineer.` After the link comes the name, then each other name after its own ` = `, and after `: ` the summary. A name should not contain `: `, so that the summary is easy to find. When the index is split, this part holds one line per type instead (see [Growing](#growing)).
 
 A reader or a program recognises these lines by their shape, not by their headings. A type line starts with a folder in backticks, a detail key line with a key and `:` in backticks, a relationship line with a name in backticks, and an index line with a link.
 
@@ -200,7 +201,7 @@ The format does not decide what becomes a thing, what becomes a line and what st
 
 1. **Make something a thing if you will look it up by name, or link to it from more than one place:** a person, a team, a customer, a project, a card. Otherwise make it a line on the thing it belongs to. An action item is usually one line on its owner's file, linked to what it is about: `- to_do -> [[projects/eta-v2]] (due: 2026-12-11, review the rollout plan)`. Make it a thing of its own only if it needs its own history, or links to several things.
 2. **Write facts as lines, and keep free text short.** If a sentence says who did what, what is true or when, write it as a fact. Free text is for context nobody is likely to ask about. A fact left in free text cannot be found by following links.
-3. **Give a thing its own dates as a property:** `- dates: 2026-12-23/2026-12-27` for an event, `- born: 2020` for a person. Dates on a relationship say when the relationship was true, not when the thing happened.
+3. **Give a thing its own dates as a property:** `- dates: 2026-12-23/2026-12-27` for an event, `- born: 2020` for a person. Dates on a relationship say when the relationship was true, not when the thing happened. A link to an event needs no dates of its own: `- attended -> [[events/christmas-2026-in-porto]]`.
 4. **Name a thing that has no natural name with a short description of what it is:** "Christmas 2026 in Porto", "Move billing to the new ledger". Its key comes from that name like any other. Name what is known. If the cause of a problem is not confirmed, name the problem, "Logins fail after the update", not the suspected cause, "Cache bug breaks logins". Put the cause in a fact, which can be dated, and struck out if it proves wrong.
 5. **Name people as fully as the source does.** If only a first name is known, use it: `people/marco`. Put titles and short forms in other names: `- aka = Dr Inês Silva`. When a fuller name turns up later, change the `# ` line and keep the key. The person a store belongs to is a thing like any other, and the README can say who it is.
 6. **When two names may be the same thing, keep both and say so.** Link them with a relationship the README declares, such as `- maybe_same_as <-> [[people/alice-chen]]` in `people/ally.md`, with the reason as a remark. Merge them once it is confirmed.
@@ -259,7 +260,7 @@ Make both ends of a relationship change before doing anything else. If a change 
 
 A store must follow these rules. Each one can be checked by reading the files.
 
-1. Every thing's file starts with a `# ` line.
+1. Every thing's file, and every continuation file, starts with a `# ` line.
 2. Every link points to a file that exists. A link inside backticks is an example, not a link.
 3. Every relationship line has its matching line in the other file: same name, same details, same strike-out, and the opposite arrow, or `<->` in both.
 4. The README declares every type folder and relationship name the store uses, and each relationship joins the types its declaration gives.
@@ -270,22 +271,22 @@ A store must follow these rules. Each one can be checked by reading the files.
 
 A store should also follow these:
 
-- A fact whose end date has passed is struck out (this depends on today's date).
+- A fact whose end date has passed is struck out (this depends on today's date). A fact with one date is not, because it records something that happened.
 - No two things share another name.
 - A relationship is written with `<->` if, and only if, the README declares it with `<->`.
 - Each file is short enough to read at once: about 80 lines for a thing, and about 200 lines for an index.
 
 ## Growing
 
-**A thing with many links of one kind.** Move them to a continuation file named `<key>.<relationship>.md`, such as `teams/platform.member_of.md`. Put `- [[teams/platform.member_of]]` in the thing's own file. Lines in the continuation file count as lines of the thing. Links from other files still point to the thing's key, `[[teams/platform]]`. A key never contains a `.`, so a continuation file is never mistaken for a thing.
+**A thing with many links of one kind.** Move them to a continuation file named `<key>.<relationship>.md`, such as `teams/platform.member_of.md`. Put `- [[teams/platform.member_of]]` in the thing's own file. The continuation file starts with the thing's `# ` line, then a line that says what the file holds, in the store's language: `More member_of lines for [[teams/platform]].` The facts follow, and count as lines of the thing. Links from other files still point to the thing's key, `[[teams/platform]]`. A key never contains a `.`, so a continuation file is never mistaken for a thing.
 
-**A long index.** When the README's index passes about 150 lines, move each type's lines to `<folder>/index.md`. The README then keeps one line per type: ``- `people/index.md` ``.
+**A long index.** When the README's index passes about 150 lines, move each type's lines to `<folder>/_index.md`. The README then keeps one line per type: ``- `people/_index.md` ``. Index files start with `_`, which no key does, so a thing named "Index" never clashes with one. They are also listed first in their folder.
 
-When a type's index passes about 200 lines, split it into parts by key order: `people/index-1.md`, `people/index-2.md`, and so on. `people/index.md` then lists each part with the first key it holds; a part holds every key from its own first key up to the next part's. It also lists every other name of that type, with its link, so a thing can be found by another name without opening the parts:
+When a type's index passes about 200 lines, split it into parts by key order: `people/_index-1.md`, `people/_index-2.md`, and so on. `people/_index.md` then lists each part with the first key it holds; a part holds every key from its own first key up to the next part's. It also lists every other name of that type, with its link, so a thing can be found by another name without opening the parts:
 
 ```
-- `people/index-1.md` alice-chen
-- `people/index-2.md` hannah-brooks
+- `people/_index-1.md` alice-chen
+- `people/_index-2.md` hannah-brooks
 
 - Ally = [[people/alice-chen]]
 - Sammy = [[people/sam-patel]]
@@ -300,7 +301,7 @@ Names, other names, summaries, property names and values, relationship names, fo
 **Keys.** Make a key from the thing's name:
 
 - Write it in lower case, if the script has case.
-- Replace spaces, `.` and the characters that some systems do not allow in file names (`/ \ : * ? " < > |`) with `-`, and write several `-` in a row as one.
+- Replace spaces, `_`, `.` and the characters that some systems do not allow in file names (`/ \ : * ? " < > |`) with `-`, and write several `-` in a row as one.
 - Leave out other punctuation, such as `,` `'` `(` `)` and `!`.
 - Keep letters and digits as they are, including accents and letters of other scripts.
 
@@ -345,7 +346,7 @@ Create a folder and copy the block below into `README.md`. Replace the parts in 
   - `- member_of <- [[people/ada-park]]` is a relationship from another thing to this thing. In `teams/design.md` it means "Ada Park is a member of the design team".
   - `- works_with <-> [[people/inês-silva]]` is a relationship that reads the same both ways.
 - Every relationship is written in both files: with `->` in one and `<-` in the other, or with `<->` in both.
-- Brackets at the end of a fact give details: when it was true, and anything else about it, like `(2023-06-01/.., role: lead)`. Dates are optional. `(2023-06-01/2024-09-30)` means true from the first day to the last, both included. `(2023-06-01/..)` means true from that day on, with no end planned. An empty side means a day that is not known: `(2023-06-01/)` means it ends, or ended, on a day that is not known.
+- Brackets at the end of a fact give details: when it was true, and anything else about it, like `(2023-06-01/.., role: lead)`. Dates are optional. `(2023-06-01/2024-09-30)` means true from the first day to the last, both included. `(2023-06-01/..)` means true from that day on, with no end planned. An empty side means a day that is not known: `(2023-06-01/)` means it ends, or ended, on a day that is not known. A single date, like `(2026-11-03)`, means it happened on that day.
 - A fact that is not struck out is true now, or from its start date if that is in the future. A struck-out fact, `~~like this~~`, is no longer true. If its brackets hold `!`, it was never true, and the text after `!` says why.
 - Text below a file's first `## ` heading is free text.
 
@@ -355,7 +356,7 @@ Create a folder and copy the block below into `README.md`. Replace the parts in 
 2. To add a relationship, add the `->` line to the file of the thing it starts from, and the matching `<-` line to the other file. The two lines are the same except for the arrow and the link. If the relationship reads the same both ways, add a `<->` line to both files.
 3. When a fact stops being true, strike it out and add its last day, like `(2023-06-01/2024-09-30)`, in both files. Then add the new fact.
 4. If a fact was never true, strike it out and add `! <reason>` at the end of its brackets, in both files: `(2024-01-01/.. ! recorded by mistake)`, or `(! recorded by mistake)` if it has no dates.
-5. To add a thing, create its file with a `# Name` line and a one-line summary, and add a line for it to the index. Its file name is its name in lower case, with `-` in place of spaces, dots and the characters `/ \ : * ? " < > |`, and without other punctuation. Keep accents and letters of other scripts: Ada Park is `people/ada-park.md` and Inês Silva is `people/inês-silva.md`.
+5. To add a thing, create its file with a `# Name` line and a one-line summary, and add a line for it to the index. Its file name is its name in lower case, with `-` in place of spaces, `_`, dots and the characters `/ \ : * ? " < > |`, and without other punctuation. Keep accents and letters of other scripts: Ada Park is `people/ada-park.md` and Inês Silva is `people/inês-silva.md`.
 6. Before using a new type or relationship name, add it below. Dates are YYYY-MM-DD. When the day or month is not known, write YYYY-MM or YYYY.
 
 ## Types
@@ -377,5 +378,5 @@ Optional. One line per key used in brackets, with what it means:
 
 ## Index
 
-One line per thing, under a heading for its type, like `- [[people/ada-park]] Ada Park = Ada: designer.`
+One line per thing, under a heading for its type, like `- [[people/ada-park]] Ada Park = Ada = A. Park: designer.` Each other name follows its own ` = `.
 ```

@@ -147,12 +147,12 @@ def main():
         store = graphmd.Store(root5)
         assert errors(root5) == [], errors(root5)
         where = {nid: store.index[nid][0] for nid in new}
-        assert where == {"people/zoe-new": "people/index-3.md", "people/anna-new": "people/index-1.md",
-                         "teams/new-team": "teams/index.md", "sites/hq": "sites/index.md"}, where
-        part1 = [l for l in read(os.path.join(root5, "people/index-1.md")) if l.startswith("- [[")]
+        assert where == {"people/zoe-new": "people/_index-3.md", "people/anna-new": "people/_index-1.md",
+                         "teams/new-team": "teams/_index.md", "sites/hq": "sites/_index.md"}, where
+        part1 = [l for l in read(os.path.join(root5, "people/_index-1.md")) if l.startswith("- [[")]
         assert part1 == sorted(part1), "index lines must stay in order"
-        assert "- Zed = [[people/zoe-new]]" in read(os.path.join(root5, "people/index.md"))
-        assert under(os.path.join(root5, "README.md"), "## Index")[-1].startswith("- `sites/index.md`"), \
+        assert "- Zed = [[people/zoe-new]]" in read(os.path.join(root5, "people/_index.md"))
+        assert under(os.path.join(root5, "README.md"), "## Index")[-1].startswith("- `sites/_index.md`"), \
             "the README lists types in their own order, so a new type goes at the end"
         print("ok  fix added index lines to the right file when the index is split by type and into parts")
 
@@ -280,6 +280,44 @@ def main():
         edit(design, lambda t: t + "- works_with <-> [[people/ada-park]]\n")
         assert any("'works_with' joins" in p[3] for p in errors(root7)), errors(root7)
         print("ok  relationships that read the same both ways, written with <-> in both files")
+
+        # 15. Index files start with _, so things may be called Index; a continuation file has a # line;
+        #     a fact with one date is not struck out later; an index line can hold several other names.
+        root8 = os.path.join(tmp, "index-names")
+        for folder in ("people", "teams"):
+            os.makedirs(os.path.join(root8, folder))
+        files = {
+            "README.md": open(os.path.join(HERE, "..", "seed", "README.md"), encoding="utf-8").read()
+            + "\n- `people/_index.md`\n- `teams/_index.md`\n",
+            "people/_index.md": "# People\n\n- [[people/ada-park]] Ada Park: designer.\n"
+                                "- [[people/index]] Index = Indy = I. Ndex: a person called Index.\n"
+                                "- [[people/index-2]] Index 2: a second person.\n",
+            "teams/_index.md": "# Teams\n\n- [[teams/design]] Design: the design team.\n",
+            "people/ada-park.md": "# Ada Park\nDesigner.\n\n- member_of -> [[teams/design]] (2020-01-01)\n",
+            "people/index.md": "# Index\nA person called Index.\n\n- = Indy\n- = I. Ndex\n",
+            "people/index-2.md": "# Index 2\nA second person.\n",
+            "teams/design.md": "# Design\nThe design team.\n\n- [[teams/design.member_of]]\n",
+            "teams/design.member_of.md": "- member_of <- [[people/ada-park]] (2020-01-01)\n"}
+        for name, text in files.items():
+            with open(os.path.join(root8, name), "w", encoding="utf-8") as fh:
+                fh.write(text)
+        store = graphmd.Store(root8, today="2026-12-16")
+        assert {"people/index", "people/index-2"} <= set(store.nodes), sorted(store.nodes)
+        probs = store.check()
+        assert [p[3] for p in probs] == ["continuation file does not start with a '# ' line"], probs
+        edit(os.path.join(root8, "teams/design.member_of.md"),
+             lambda t: "# Design\nMore member_of lines for [[teams/design]].\n\n" + t)
+        assert not graphmd.Store(root8, today="2026-12-16").check(), "a fact with one date stays as it is"
+        edit(os.path.join(root8, "people/_index.md"), lambda t: re.sub(r"- \[\[people/index\]\].*\n", "", t))
+        assert graphmd.Store(root8).fix() == \
+            ["people/_index.md: - [[people/index]] Index = Indy = I. Ndex: A person called Index."]
+        # An index file named as before 0.7 still reads, with a warning.
+        os.rename(os.path.join(root8, "teams/_index.md"), os.path.join(root8, "teams/index.md"))
+        edit(os.path.join(root8, "README.md"), lambda t: t.replace("`teams/_index.md`", "`teams/index.md`"))
+        probs = graphmd.Store(root8, today="2026-12-16").check()
+        assert [p[3] for p in probs] == ["since graphmd 0.7 index files start with _: rename it to _index.md"], probs
+        assert build.make_key("snake_case tool") == "snake-case-tool" and build.make_key("_index") == "index"
+        print("ok  index files start with _, continuation files, one-date facts and several other names")
 
         # 13. The seed is the template in SPEC.md, word for word.
         with open(os.path.join(HERE, "..", "SPEC.md"), encoding="utf-8") as fh:
