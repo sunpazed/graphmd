@@ -40,7 +40,7 @@ Senior engineer.
 ```
 
 - Each `- ` line is one fact.
-- `->` is a relationship from this thing to another. `<-` is a relationship from another thing to this one.
+- `->` is a relationship from this thing to another. `<-` is a relationship from another thing to this one. `<->` is a relationship that reads the same both ways, such as `works_with`.
 - Every relationship is written in both files, so one read shows a thing's links in both directions.
 - `[[teams/payments]]` is the path of the linked file, so following a link never needs a search.
 - Struck-out facts are no longer true. They are kept, with the dates they were true.
@@ -58,9 +58,11 @@ See [docs/results.md](docs/results.md) for the full results. In short:
 - **An agent can build a store from SPEC.md alone.** Its stores were as good as those built from a prepared seed. Most of the spec's changes came from what agents wrote when building stores, such as words in brackets and dates known only to the month.
 - **The format is 1.26 times the size of JSON lines,** because each relationship is written twice. Recording where each fact came from, which is optional, adds about half again.
 
-The tests used Claude models and generated test data, and most conditions ran once. No person has yet read a store to check how readable it is.
+These tests used Claude models and generated test data, and most conditions ran once. They tested version 0.4; versions 0.5 to 0.7 changed the format after them. No person has yet read a store to check how readable it is.
 
 **In progress: real data.** An agent built a store of 353 things from two days of real meeting summaries, using only SPEC.md, and the checker found no errors. The store has 1.77 times the words of the summaries. On 12 questions, agents answering from the store got 10 or 11 right and the rest partly right, and read half as much data. Agents that read all the summaries, which still fit in one reading at two days, got all 12 right. See [docs/results.md](docs/results.md), "Real data".
+
+**A store over a repository's documents.** An agent built a store of 272 things from version 0.5, as a map over the documents in an existing repository, with a `source:` line on each thing. The checker found no errors, and an agent with only file tools answered 8 of 8 questions in 51 reads. A review against the documents found copied values that had lost the comment qualifying them. This led to the guidance in 0.5 on copying values, `<->` in 0.6, and the changes in 0.7. See [docs/results.md](docs/results.md).
 
 ## Repository layout
 
@@ -90,6 +92,8 @@ Start a store:
 mkdir my-memory && cp seed/README.md my-memory/README.md
 # Edit the title, the Types and the Relationships sections for your domain.
 ```
+
+Or give an agent `SPEC.md` and ask it to create a store in its own folder. Its "Choosing what to record" and "A store that maps other files" sections cover the decisions the format leaves open.
 
 Check a store, and add any missing mirror lines and index lines:
 
