@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""graphmd: parse, check and repair a graphmd store (format version 0.7, see SPEC.md).
+"""graphmd: parse, check and repair a graphmd store (format version 0.8, see SPEC.md).
 
 A store is a folder with a README.md (rules, types, relationship names, index)
 and one markdown file per entity, at <type-folder>/<key>.md.
@@ -148,11 +148,11 @@ def parse_details(text, lenient=False):
     (after a relationship's link), other words are kept as a note on the fact instead.
     The keys `from` and `until` hold the first and last days of the range."""
     out, bad = {}, []
-    m = re.search(r"(?:^|[,\s])\s*!\s*(?P<reason>.*)$", text)   # `!` and its reason come last
-    if m:
-        out["!"] = m.group("reason").strip()
-        text = text[:m.start()]
-    for part in [p.strip() for p in text.split(",") if p.strip()]:
+    bang = outside_quotes(text, "!")   # `!` and its reason come last; a `!` inside quotes is part of a value
+    if bang is not None:
+        out["!"] = text[bang + 1:].strip()
+        text = text[:bang]
+    for part in split_details(text):
         r = RANGE_RE.match(part)
         if r and (r.group("start") or r.group("end")) and "range" not in out:
             out["range"] = part
@@ -182,6 +182,32 @@ def parse_details(text, lenient=False):
             continue
         out.setdefault("text", []).append(part)
     return out, bad
+
+
+def outside_quotes(text, char):
+    """Index of the first `char` outside double quotes that starts the text or follows a space or comma."""
+    quoted = False
+    for i, ch in enumerate(text):
+        if ch == '"':
+            quoted = not quoted
+        elif ch == char and not quoted and (i == 0 or text[i - 1] in ", \t"):
+            return i
+    return None
+
+
+def split_details(text):
+    """Split details at commas, except inside double quotes: 'quote: "a, b", by: x' gives two parts."""
+    parts, buf, quoted = [], [], False
+    for ch in text:
+        if ch == '"':
+            quoted = not quoted
+        if ch == "," and not quoted:
+            parts.append("".join(buf))
+            buf = []
+        else:
+            buf.append(ch)
+    parts.append("".join(buf))
+    return [p.strip() for p in parts if p.strip()]
 
 
 def render_details(details):
@@ -506,7 +532,7 @@ class Store:
                 self.problem("error", "", 0, "keys differ only in case: %s" % ", ".join(sorted(keys)))
         for name, ids in names.items():
             if len(set(ids)) > 1:
-                self.problem("warning", "", 0, "alternative name '%s' is used by %s" % (name, ", ".join(sorted(set(ids)))))
+                self.problem("note", "", 0, "alternative name '%s' is used by %s" % (name, ", ".join(sorted(set(ids)))))
         return self.problems
 
     def _check_dates(self, f, where):
@@ -678,7 +704,10 @@ def main(argv):
             loc = "%s:%d" % (where, line_no) if line_no else where
             print("%-7s %s  %s" % (level, loc, msg))
         errors = sum(1 for p in problems if p[0] == "error")
-        print("%d errors, %d warnings, %d entities" % (errors, len(problems) - errors, len(store.nodes)))
+        warnings = sum(1 for p in problems if p[0] == "warning")
+        notes = len(problems) - errors - warnings
+        print("%d errors, %d warnings, %d entities%s" % (errors, warnings, len(store.nodes),
+                                                       ", %d notes" % notes if notes else ""))
         return 1 if errors else 0
     if cmd == "stats":
         # A <-> link has a line in each file but is one relationship.

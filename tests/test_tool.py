@@ -347,6 +347,29 @@ def main():
         assert not [p for p in probs if p[0] == "error"] and any("own backticks" in p[3] for p in probs), probs
         print("ok  several folders in one pair of backticks are read, with a warning")
 
+        # 18. A detail value in double quotes may contain ", " and "!"; a shared alternative name is a note.
+        node = graphmd.Node("meetings/x", "meetings/x.md")
+        f = graphmd.Fact(node, 1, '- mentions -> [[organisations/example]] (at: summary:61, quote: "we use it, mostly for alerts", by: haiku)')
+        assert f.kind == "edge" and f.details["quote"] == '"we use it, mostly for alerts"' and f.details["by"] == "haiku", f.details
+        assert graphmd.render_details(f.details) == 'at: summary:61, quote: "we use it, mostly for alerts", by: haiku'
+        f = graphmd.Fact(node, 1, '- status: fixed (2026-07-23/.., scope: "first release, not the hotfix !")')
+        assert f.kind == "prop" and f.value == "fixed" and not f.wrong and f.details["scope"].endswith('hotfix !"'), f.details
+        f = graphmd.Fact(node, 1, '- ~~born: 2021~~ (note: "from a form", ! wrong year, it was 2020)')
+        assert f.wrong and f.details["!"] == "wrong year, it was 2020" and f.details["note"] == '"from a form"', f.details
+        root10 = os.path.join(tmp, "shared-names")
+        os.makedirs(os.path.join(root10, "people"))
+        files = {
+            "README.md": open(os.path.join(HERE, "..", "seed", "README.md"), encoding="utf-8").read()
+            + "\n### people\n\n- [[people/sam-lee]] Sam Lee = Sam: designer.\n- [[people/sam-patel]] Sam Patel = Sam: engineer.\n",
+            "people/sam-lee.md": "# Sam Lee\nDesigner.\n\n- aka = Sam\n",
+            "people/sam-patel.md": "# Sam Patel\nEngineer.\n\n- aka = Sam\n"}
+        for name, text in files.items():
+            with open(os.path.join(root10, name), "w", encoding="utf-8") as fh:
+                fh.write(text)
+        probs = graphmd.Store(root10).check()
+        assert [p[0] for p in probs] == ["note"] and "alternative name 'sam'" in probs[0][3], probs
+        print("ok  quoted detail values with commas and !, and a shared alternative name reported as a note")
+
         # 13. The seed is the template in SPEC.md, word for word.
         with open(os.path.join(HERE, "..", "SPEC.md"), encoding="utf-8") as fh:
             spec = fh.read()

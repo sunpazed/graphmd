@@ -2,7 +2,7 @@
 
 [Main](../README.md) · Syntax · [Spec](../SPEC.md) · [Goals](goals.md) · [Approach](approach.md) · [Results](results.md) · [Prior art](prior-art.md) · [License](../LICENSE)
 
-This page explains graphmd's syntax, with worked examples. It describes version 0.7. [SPEC.md](../SPEC.md) is the complete and exact definition: where the two differ, SPEC.md takes precedence.
+This page explains graphmd's syntax, with worked examples. It describes version 0.8. [SPEC.md](../SPEC.md) is the complete and exact definition: where the two differ, SPEC.md takes precedence.
 
 - [Overview](#overview)
   - [Philosophy](#philosophy)
@@ -262,7 +262,7 @@ In a relationship, parentheses following the link may also contain free-text rem
 - knows -> [[people/alice-chen]] (2015/.., met at university)
 ```
 
-All details are separated by a comma and a space (`, `). A detail value or free-text remark must not contain this sequence. Rephrase the content if necessary to avoid ambiguity.
+All details are separated by a comma and a space (`, `). A detail value or free-text remark must not contain this sequence unless the value is enclosed in double quotes, as in `quote: "we use it, mostly for alerts"`. Otherwise, rephrase the content.
 
 ### Parentheses as part of the text
 
@@ -405,7 +405,7 @@ Definitions are identified by their syntax, not by their section headings. This 
 - [[teams/platform]] Platform team: shared services that other teams build on.
 ```
 
-Each line has the link, the name, each alternative name after its own ` = `, and after `: ` the summary. A name should not contain `: `, so that the summary is easy to find.
+Each line has the link, the name, each alternative name after its own ` = `, and after `: ` the summary. A name should not contain `: ` or ` = `, so that the index entry can be read unambiguously.
 
 To find an entity, make its key from its name and open the file. Use the index when that file does not exist, or when you only know an alternative name for the entity.
 
@@ -499,7 +499,7 @@ A graphmd link references an entity within the store. To reference an external f
 - source: ../docs/billing-runbook.md#how-to-restart-it
 ```
 
-The second example references a specific section within the external file. The section identifier follows `#` and is the heading as GitHub writes it: lowercase, with punctuation other than `-` and `_` removed and each space replaced by a hyphen. Unlike keys, consecutive hyphens are not collapsed, so `## Step 2 — Restart the service` becomes `#step-2--restart-the-service`.
+The second example references a specific section within the external file. The section identifier follows `#` and is the heading as GitHub writes it: lowercase, with punctuation other than `-` and `_` removed and each space replaced by a hyphen. Unlike keys, consecutive hyphens are not collapsed, so `## Step 2 — Restart the service` becomes `#step-2--restart-the-service`. A line or a range is cited as GitHub does: `#L27` or `#L27-L35`.
 
 A store that represents a graph over existing documents can use a `source:` property on each entity to reference its corresponding document. The graph provides structured information and relationships, while the original document remains the full record.
 

@@ -17,7 +17,7 @@ This repository is a research project about the format. The docs record what was
 
 | Path               | What it is                                                                                                  |
 | ------------------ | ----------------------------------------------------------------------------------------------------------- |
-| `SPEC.md`          | The format, version 0.7. Its last section is the template copied into every store's README.                 |
+| `SPEC.md`          | The format, version 0.8. Its last section is the template copied into every store's README.                 |
 | `seed/README.md`   | The template, word for word; a test checks this.                                                            |
 | `README.md`        | The introduction (goals, philosophy, pros and cons, results), then the repository layout and how to use it. |
 | `docs/syntax.md`   | The syntax for people, with short examples taken from `examples/`.                                          |

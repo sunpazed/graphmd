@@ -1,6 +1,6 @@
 # graphmd
 
-Version 0.7, draft. This is the complete specification; no other file, program or tool is required.
+Version 0.8, draft. This is the complete specification; no other file, program or tool is required.
 
 graphmd represents a graph of entities and named relationships as a directory of plain text files. It serves as long-term memory for AI agents while remaining readable and editable by people.
 
@@ -112,7 +112,7 @@ Entity links use `[[<key>]]`. External files use a property with a path relative
 
 ## Details
 
-A fact may end with any number of details in parentheses. Separate details with a comma and a space (`, `). Values and remarks cannot contain that sequence; rephrase them instead. The exception is the reason after `!`, which includes all remaining text, including commas.
+A fact may end with any number of details in parentheses. Separate details with a comma and a space (`, `). Values and remarks cannot contain that sequence unless enclosed in double quotes, as in `quote: "we use it, mostly for alerts"`; otherwise rephrase them. The reason after `!` includes all remaining text, including commas.
 
 ```text
 - member_of -> [[teams/platform]] (2024-10-01/..)
@@ -226,7 +226,7 @@ These two lines represent one relationship. Do not add a separate reverse relati
 - [[people/sam-patel]] Sam Patel = Sammy = S. Patel: senior engineer.
 ```
 
-An index entry contains the link, name, each alternative name after its own ` = `, then `: ` and the summary. Names should not contain `: `. A split index leaves one reference per type in the README; see [Growing](#growing).
+An index entry contains the link, name, each alternative name after its own ` = `, then `: ` and the summary. Names should not contain `: ` or ` = `; when a source's name does, replace them and keep the original in a property. A split index leaves one reference per type in the README; see [Growing](#growing).
 
 Recognise definitions by syntax, not headings: type definitions begin with a backticked folder; relationship definitions with a backticked name; detail definitions with a backticked name ending in `:`; index entries with a link. Headings and vocabulary may be translated.
 
@@ -237,7 +237,7 @@ These guidelines govern modelling choices, not syntax:
 1. **Create an entity when it needs lookup by name or links from multiple places.** Otherwise, record it on the entity it belongs to. An action item usually belongs on its owner's file: `- to_do -> [[projects/eta-v2]] (due: 2026-12-11, review the rollout plan)`. Give it a separate entity only when it needs its own history or links to several entities.
 2. **Keep queryable information in facts.** Record who did what, what is true and when as fact lines. Keep free text short and limited to context readers are unlikely to query; links cannot expose facts left in prose.
 3. **Record an entity's own dates as properties.** Use `- dates: 2026-12-23/2026-12-27` for an event or `- born: 2020` for a person. Relationship dates describe the relationship, not its endpoints. `- attended -> [[events/christmas-2026-in-porto]]` need not repeat the event's dates.
-4. **Name unnamed entities descriptively and only from known information.** Examples: "Christmas 2026 in Porto" and "Move billing to the new ledger". Derive keys normally. Name an unconfirmed problem "Logins fail after the update", not "Cache bug breaks logins". Record suspected causes as facts that can be dated and marked incorrect.
+4. **Name unnamed entities descriptively and only from known information.** Examples: "Christmas 2026 in Porto" and "Move billing to the new ledger". An entity without a short natural name, such as an action item, may be named from its context, such as its meeting and line, when its summary line describes it. Derive keys normally. Name an unconfirmed problem "Logins fail after the update", not "Cache bug breaks logins". Record suspected causes as facts that can be dated and marked incorrect.
 5. **Use the fullest person name the source provides.** A first name alone is sufficient: `people/marco`. Record titles and short forms as alternatives: `- aka = Dr Inês Silva`. A later fuller name changes the name line, not the key. The store's owner is also an entity; the README may identify them.
 6. **Keep uncertain identities separate.** Declare and use a relationship such as `- maybe_same_as <-> [[people/alice-chen]]` in `people/ally.md`, with the reason as a remark. Merge only after confirming they are the same entity.
 7. **Link entities to their containing entities.** For example, `- located_in -> [[places/lisbon]]` lets readers follow Lisbon's incoming links to places within it, then continue to their residents when answering "Who lives in Lisbon?".
@@ -249,7 +249,7 @@ A store may index external documents. Each entity records its source using a sto
 1. **Copy values only when readers will look them up, compare them or filter by them.** Read surrounding text and comments first. Preserve units, qualifiers and dates: `- users: 4000 (unit: monthly active)`; `- status: fixed (2026-07-23/.., scope: first release only)`. Leave a value in its source if it cannot be copied without losing meaning.
 2. **Condense copied comments into details.** Reword them to avoid `, ` within a detail value.
 3. **Use one entity for multiple sources about the same thing,** with a `source:` line for each file.
-4. **Link to a relevant section of a long source:** `- source: ../findings/login-failures.md#how-to-detect-it`. The fragment after `#` is the heading as GitHub writes it: lowercase, with punctuation other than `-` and `_` removed and each space replaced by `-`. Unlike keys, consecutive hyphens are not collapsed: `## Step 2 — Restart the service` becomes `#step-2--restart-the-service`. A repeated heading receives a numeric suffix, `-1`, `-2` and so on. Readers can open that section rather than the whole file.
+4. **Link to a relevant section of a long source:** `- source: ../findings/login-failures.md#how-to-detect-it`. The fragment after `#` is the heading as GitHub writes it: lowercase, with punctuation other than `-` and `_` removed and each space replaced by `-`. Cite a line or a range as GitHub does: `#L27` or `#L27-L35`. Unlike keys, consecutive hyphens in a heading fragment are not collapsed: `## Step 2 — Restart the service` becomes `#step-2--restart-the-service`. A repeated heading receives a numeric suffix, `-1`, `-2` and so on. Readers can open that section rather than the whole file.
 5. **Keep items separate when a source reuses an identifier.** If a source uses one identifier for two different items, create two entities and record the clash in both. Do not merge them.
 6. **Preserve the source's kinds of link.** When a source distinguishes kinds of link, give each kind its own relationship name rather than one generic name.
 7. **Update source and store together.** When a document changes, update its entity in the same edit. Helpers may compare the two to detect stale values.
@@ -314,7 +314,7 @@ All operations can use the four basic actions. Optional helpers in any language 
 **Recommended:**
 
 - Strike out facts whose end dates have passed. This check depends on the current date; single-date occurrences are exempt.
-- Keep alternative names unique across entities.
+- Prefer alternative names unique to one entity. A shared one, such as a common first name, is allowed; readers resolve it by context.
 - Use `<->` if and only if the README declares the relationship with `<->`.
 - Keep files readable in one pass: approximately 80 lines per entity and 200 per index.
 
@@ -322,7 +322,7 @@ All operations can use the four basic actions. Optional helpers in any language 
 
 ### An entity with many relationships of one kind
 
-Move those entries to `<key>.<relationship>.md`, such as `teams/platform.member_of.md`. In the entity file, add:
+When an entity file exceeds approximately 80 lines, move its largest group of one relationship's entries to `<key>.<relationship>.md`, one group at a time, such as `teams/platform.member_of.md`. In the entity file, add:
 
 ```text
 - [[teams/platform.member_of]]
@@ -337,7 +337,7 @@ More member_of lines for [[teams/platform]].
 - member_of <- [[people/sam-patel]] (2024-10-01/..)
 ```
 
-Treat these as facts of the original entity, not a new entity. Other entities still link to `[[teams/platform]]`. Entity keys never contain `.`, distinguishing them from continuation paths.
+A continuation may hold `->`, `<-` and `<->` entries and free text after `## `. Treat all of it as belonging to the original entity, not a new entity. Other entities still link to `[[teams/platform]]`. Entity keys never contain `.`, distinguishing them from continuation paths.
 
 ### A long index
 
@@ -420,7 +420,7 @@ Create a folder and copy this template into `README.md`. Replace `<...>` placeho
   - `- [[teams/design.member_of]]`: continuation file; read its facts as part of this entity.
 - Other lines, and everything from the first `## ` heading onwards, are text, not graph facts. Fact order has no meaning.
 - Every relationship appears at both endpoints: `->` and `<-`, or `<->` at both. The name, details and strikethrough status match.
-- Trailing parentheses contain optional details separated by `, `: `(2023-06-01/.., role: lead)`. Rephrase values or remarks containing `, `; only a reason after `!` may include it. Remarks are allowed only after relationship links. On other lines, parentheses are details only when all entries are dates, ranges, named details or `! <reason>`; otherwise they are text.
+- Trailing parentheses contain optional details separated by `, `: `(2023-06-01/.., role: lead)`. Enclose a value containing `, ` in double quotes, or rephrase it; a reason after `!` may include it unquoted. Remarks are allowed only after relationship links. On other lines, parentheses are details only when all entries are dates, ranges, named details or `! <reason>`; otherwise they are text.
 - Dates use `YYYY-MM-DD`, `YYYY-MM` or `YYYY`, according to known precision. `start/end` includes both boundaries; `start/..` has no planned end; an empty boundary is unknown. `start/` means it ends, or ended, on an unknown date. A single date records an occurrence, not an interval.
 - An unstruck fact is true now, or from a future start date; without dates, its start is unspecified. Strikethrough means it ended. With `! <reason>`, it was never true; all text after `!`, including commas, is the reason. Single-date occurrences remain true as historical records; do not strike them out merely because their date has passed.
 
