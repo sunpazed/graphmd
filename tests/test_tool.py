@@ -379,6 +379,66 @@ def main():
             open(os.path.join(HERE, "..", "seed", "README.md"), encoding="utf-8").read() == template, \
             "seed/README.md must be the template in SPEC.md"
         print("ok  seed/README.md matches the template in SPEC.md")
+
+        # 14. add, edit and query keep a store valid, in a small store and in one with a split index.
+        for label, parts in (("README index", False), ("split index", True)):
+            build.SPLIT_INDEX, build.SPLIT_AT = (True, 10) if parts else (False, build.SPLIT_AT)
+            root11 = os.path.join(tmp, "change-" + label.split()[0])
+            write_gm(root11, True)
+            today = "2026-12-15"
+            st = lambda: graphmd.Store(root11, today)  # noqa: E731
+            before = len(st().nodes)
+
+            key, _, _ = st().add_entity("people", "Priya Nair", "Backend engineer.", ["Priya"], ["role=backend engineer"])
+            assert key == "people/priya-nair" and len(st().nodes) == before + 1 and errors(root11) == [], errors(root11)
+            for bad in (("people", "Priya", "x"), ("squads", "Red", "x")):  # an alternative name in use; an unknown type
+                try:
+                    st().add_entity(*bad)
+                    raise AssertionError("should refuse %s" % (bad,))
+                except graphmd.Refused:
+                    pass
+
+            st().add_link("priya-nair", "member_of", "teams/payments", graphmd.make_details("2026-01-12"))
+            assert errors(root11) == [], errors(root11)
+            assert ("people/priya-nair", "member_of", "teams/payments") in [e[:3] for e in edges(root11)]
+            for args in (("teams/payments", "member_of", "priya-nair"),   # wrong direction
+                         ("priya-nair", "owned_by", "teams/payments"),    # wrong types
+                         ("priya-nair", "no_such", "teams/payments")):    # not declared
+                try:
+                    st().add_link(*args, {})
+                    raise AssertionError("should refuse %s" % (args,))
+                except graphmd.Refused:
+                    pass
+            try:
+                st().add_link("priya-nair", "member_of", "teams/payments", graphmd.make_details("2026-01-12"))
+                raise AssertionError("should refuse a duplicate")
+            except graphmd.Refused:
+                pass
+
+            st().end_link("priya-nair", "member_of", "teams/payments", "2026-06-30")
+            assert errors(root11) == [], errors(root11)
+            line = [f for f in st().node("priya-nair").facts if f.kind == "edge"][0]
+            assert line.ended and line.details["range"] == "2026-01-12/2026-06-30", line.text
+            assert [n.id for n, _ in st().query(rel="member_of", to="teams/payments", on="2026-03")].count("people/priya-nair") == 1
+            assert [n.id for n, _ in st().query(rel="member_of", to="teams/payments", on="2026-09")].count("people/priya-nair") == 0
+
+            st().set_prop("priya-nair", "role", "tech lead", "2026-07-01")
+            assert errors(root11) == [], errors(root11)
+            assert [n.id for n, _ in st().query(prop="role=tech lead")] == ["people/priya-nair"]
+            assert [n.id for n, _ in st().query(prop="role=backend engineer", on="2026-02-01")] == ["people/priya-nair"]
+            assert st().query(prop="role=backend engineer") == []
+
+            st().add_link("priya-nair", "works_on", "projects/eta-v2", {})
+            st().correct_link("priya-nair", "works_on", "eta-v2", "wrong project")
+            assert errors(root11) == [], errors(root11)
+            assert "people/priya-nair" not in [n.id for n, _ in st().query(rel="works_on", to="projects/eta-v2", on="2026-12-01")], \
+                "a fact marked ! never held"
+
+            st().rename("priya-nair", "Priya Nair-Shah")
+            assert errors(root11) == [], errors(root11)
+            assert [n.id for n, _ in st().query(name="priya nair")] == ["people/priya-nair"], "the old name still finds it"
+            assert st().lookup("Priya") == "people/priya-nair"
+            print("ok  add, edit and query on a store with a %s: valid after each change" % label)
     finally:
         build.SPLIT_INDEX, build.SPLIT_AT = split
         shutil.rmtree(tmp)
