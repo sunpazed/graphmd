@@ -1212,9 +1212,10 @@ def main(argv):
             print("  %-14s %d" % (rel, n))
         return 0
     if cmd == "show":
-        node = store.nodes.get(nfc(argv[3]))
-        if not node:
-            print("no such entity: %s" % argv[3])
+        try:
+            node = store.nodes[store.lookup(argv[3])]
+        except Refused as why:
+            print("no such entity: %s" % why)
             return 1
         print("# %s  (%s)" % (node.title, node.id))
         for r, d, f in store.out(node.id, current=False):
