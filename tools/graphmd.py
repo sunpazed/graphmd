@@ -398,20 +398,22 @@ class Store:
                 break
             elif line.strip() and node.title is not None:
                 node.summary.append(line.strip())
-        self._load_facts(node, path)
+        self._load_facts(node, path, lines)
         self.nodes[node_id] = node
 
-    def _load_facts(self, node, path):
+    def _load_facts(self, node, path, lines=None):
         """Facts are the `- ` lines above the file's first `## ` heading; the rest is free text."""
+        if lines is None:
+            with open(path, encoding="utf-8") as fh:
+                lines = fh.read().split("\n")
         in_notes = False
-        with open(path, encoding="utf-8") as fh:
-            for i, line in enumerate(fh.read().split("\n"), 1):
-                if line.startswith("## "):
-                    in_notes = True
-                elif in_notes:
-                    node.notes.append(line)
-                elif line.startswith("- "):
-                    node.facts.append(Fact(node, i, line, path))
+        for i, line in enumerate(lines, 1):
+            if line.startswith("## "):
+                in_notes = True
+            elif in_notes:
+                node.notes.append(line)
+            elif line.startswith("- "):
+                node.facts.append(Fact(node, i, line, path))
 
     def problem(self, level, where, line_no, msg):
         self.problems.append((level, where, line_no, msg))
@@ -446,7 +448,8 @@ class Store:
     # ---------- checks ----------
     def check(self, mirrored=True):
         """The rules in SPEC.md, "Rules a valid store follows". Musts are errors, shoulds are warnings."""
-        rel_path = lambda p: os.path.relpath(p, self.root)
+        rel_paths = {}
+        rel_path = lambda p: rel_paths.setdefault(p, os.path.relpath(p, self.root))
         forward = defaultdict(list)   # (src, dst) -> facts with ->
         backward = defaultdict(list)  # (src, dst) -> facts with <-
         both_ways = defaultdict(list)  # (this, other) -> facts with <->
@@ -669,6 +672,10 @@ class Store:
             return False
         return True
 
+    def _now(self, f, day, on):
+        """Whether a fact counts for a query: it held on the day, or it is a dated occurrence and no day was asked for."""
+        return self.holds(f, day) or (not on and bool(f.details.get("on")))
+
     def query(self, name=None, folder=None, prop=None, rel=None, to=None, frm=None, on=None):
         """Entities that match every filter. Returns [(node, [lines that matched])].
 
@@ -684,7 +691,11 @@ class Store:
         today = day or self.today
         to = self.lookup(to) if to else None
         frm = self.lookup(frm) if frm else None
-        edges = list(self.edges(include_ended=True)) if (rel or to or frm) else []
+        by_src = defaultdict(list)    # entity -> its relationships, as (rel, other end, fact)
+        if rel or to or frm:
+            for s, r, d, f in self.edges(include_ended=True):
+                if not rel or r == rel:
+                    by_src[s].append((r, d, f))
         out = []
         for node in sorted(self.nodes.values(), key=lambda n: n.id):
             if node.merged_into():
@@ -700,25 +711,21 @@ class Store:
                 k, _, v = prop.partition("=")
                 hit = [f for f in node.facts if f.kind == "prop" and f.key == k
                        and (not v or f.value.casefold() == v.strip().casefold())
-                       and (self.holds(f, today) or (not on and f.details.get("on")))]
+                       and self._now(f, today, on)]
                 if not hit:
                     continue
                 why += [f.text for f in hit]
             if rel or to or frm:
-                hit = []
-                for s, r, d, f in edges:
-                    if (rel and r != rel) or not (self.holds(f, today) or (not on and f.details.get("on"))):
+                if to or not frm:   # it has the relationship, towards `to` if given
+                    hit = [f for r, d, f in by_src.get(node.id, []) if (not to or d == to) and self._now(f, today, on)]
+                    if not hit:
                         continue
-                    if to and not (s == node.id and d == to):
+                    why += [f.text for f in hit]
+                if frm:             # `frm` has the relationship towards it
+                    hit = [f for r, d, f in by_src.get(frm, []) if d == node.id and self._now(f, today, on)]
+                    if not hit:
                         continue
-                    if frm and not (d == node.id and s == frm):
-                        continue
-                    if not to and not frm and s != node.id:
-                        continue
-                    hit.append(f)
-                if not hit:
-                    continue
-                why += [f.text for f in hit]
+                    why += [f.text for f in hit]
             out.append((node, why))
         return out
 
@@ -1084,12 +1091,15 @@ def run_change(argv):
     p = argparse.ArgumentParser(prog="graphmd.py", description="graphmd: add, edit and query a store")
     p.add_argument("--write-once", action="store_true")
     p.add_argument("--today")
+    p.add_argument("--no-check", action="store_true", default=False)
     sub = p.add_subparsers(dest="cmd", required=True)
 
     def command(parent, name, *args, **opts):
         c = parent.add_parser(name, **opts)
         c.add_argument("--write-once", action="store_true", default=argparse.SUPPRESS)
         c.add_argument("--today", default=argparse.SUPPRESS)
+        c.add_argument("--no-check", action="store_true", default=argparse.SUPPRESS,
+                       help="skip the check of the whole store after the change")
         c.add_argument("store")
         for a in args:
             c.add_argument(a)
@@ -1161,7 +1171,7 @@ def run_change(argv):
         print("wrote  %s: %s" % (where, line))
     for w in warnings:
         print("warning  " + w)
-    errors = [x for x in Store(a.store, a.today).check(mirrored) if x[0] == "error"]
+    errors = [] if a.no_check else [x for x in Store(a.store, a.today).check(mirrored) if x[0] == "error"]
     for level, where, line_no, msg in errors:
         print("error  %s%s  %s" % (where, ":%d" % line_no if line_no else "", msg))
     return 1 if errors else 0
