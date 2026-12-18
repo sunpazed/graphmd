@@ -439,6 +439,40 @@ def main():
             assert [n.id for n, _ in st().query(name="priya nair")] == ["people/priya-nair"], "the old name still finds it"
             assert st().lookup("Priya") == "people/priya-nair"
             print("ok  add, edit and query on a store with a %s: valid after each change" % label)
+
+        # 15. query follows a relationship through several steps, limits the candidates and takes several keys.
+        build.SPLIT_INDEX, build.SPLIT_AT = False, build.SPLIT_AT
+        root12 = os.path.join(tmp, "query-more")
+        write_gm(root12, True)
+        st = graphmd.Store(root12, "2026-12-15")
+        ids = lambda **kw: [n.id for n, _ in st.query(**kw)]  # noqa: E731
+        every = ["services/billing-api", "services/customer-portal", "services/invoice-worker", "services/ledger-service"]
+        assert ids(rel="depends_on", to="datastores/ledger-db", transitive=True) == every
+        assert ids(rel="depends_on", to="datastores/ledger-db") == ["services/ledger-service"], "one step by default"
+        assert ids(rel="depends_on", to="Ledger database", depth=1) == ["services/ledger-service"]
+        assert ids(rel="depends_on", to="datastores/ledger-db", depth=2) == \
+            ["services/billing-api", "services/invoice-worker", "services/ledger-service"]
+        assert ids(rel="depends_on", to="datastores/ledger-db", transitive=True, prop="customer_facing=yes") == \
+            ["services/billing-api", "services/customer-portal"]
+        assert ids(within=",".join(every), prop="customer_facing=yes") == ["services/billing-api", "services/customer-portal"]
+        assert ids(rel="uses", to="services/billing-api,services/customer-portal") == \
+            sorted(set(ids(rel="uses", to="services/billing-api")) | set(ids(rel="uses", to="services/customer-portal")))
+        assert ids(rel="depends_on", frm="services/driver-app-backend", transitive=True), "follows dependencies forward"
+        assert "datastores/ledger-db" not in ids(rel="depends_on", frm="services/driver-app-backend", transitive=True)
+        for bad in (dict(transitive=True), dict(rel="depends_on", transitive=True),
+                    dict(rel="depends_on", to="services/api-gateway", frm="services/billing-api", transitive=True),
+                    dict(rel="depends_on", to="services/api-gateway", depth=0)):
+            try:
+                st.query(**bad)
+                raise AssertionError("should refuse %s" % (bad,))
+            except graphmd.Refused:
+                pass
+        # A relationship that loops back must end the search, and the start is not its own result.
+        graphmd.Store(root12, "2026-12-15").add_link("services/auth-service", "depends_on", "services/api-gateway", {})
+        loop = [n.id for n, _ in graphmd.Store(root12, "2026-12-15").query(
+            rel="depends_on", to="services/api-gateway", transitive=True)]
+        assert "services/auth-service" in loop and "services/api-gateway" not in loop, loop
+        print("ok  query follows a relationship through several steps, limits it to a set and takes several keys")
     finally:
         build.SPLIT_INDEX, build.SPLIT_AT = split
         shutil.rmtree(tmp)

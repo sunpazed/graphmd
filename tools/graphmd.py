@@ -17,7 +17,7 @@ Usage:
   graphmd.py edit set <store> <key> <prop> <value> [--from DATE] [--old VALUE] [--add]
   graphmd.py edit rename <store> <key> <new name>
   graphmd.py query <store> [--name TEXT] [--type FOLDER] [--prop key[=value]] [--rel NAME]
-                           [--to KEY] [--from KEY] [--on DATE] [--why]
+                           [--to KEY] [--from KEY] [--transitive] [--depth N] [--within KEYS|-] [--on DATE] [--why]
 
   Entities are given by key or by name. Every change is checked afterwards; errors are printed.
 
@@ -676,29 +676,56 @@ class Store:
         """Whether a fact counts for a query: it held on the day, or it is a dated occurrence and no day was asked for."""
         return self.holds(f, day) or (not on and bool(f.details.get("on")))
 
-    def query(self, name=None, folder=None, prop=None, rel=None, to=None, frm=None, on=None):
+    def query(self, name=None, folder=None, prop=None, rel=None, to=None, frm=None, on=None,
+              transitive=False, depth=None, within=None):
         """Entities that match every filter. Returns [(node, [lines that matched])].
 
-        name    text in the name, an alternative name or the key
-        folder  the type folder
-        prop    'key' or 'key=value': a property that held on the day
-        rel     a relationship name; with `to`, entities that have it towards that entity;
-                with `frm`, entities that entity has it towards
-        on      a day, or the part of one that is known; default today. Dated occurrences count without it."""
+        name        text in the name, an alternative name or the key
+        folder      the type folder
+        prop        'key' or 'key=value': a property that held on the day
+        rel         a relationship name; with `to`, entities that have it towards any of those entities;
+                    with `frm`, entities that any of those entities has it towards
+        to, frm     keys or names, one or several separated by commas
+        transitive  follow `rel` through any number of steps from `to` or `frm`, not just one
+        depth       at most this many steps (implies transitive)
+        within      only these entities: keys or names, separated by commas
+        on          a day, or the part of one that is known; default today. Dated occurrences count without it."""
         day = last_day(on) if on and on.count("-") < 2 else on
         if on and not valid_date(on):
             raise Refused("'%s' is not a date like 2024-06-30" % on)
         today = day or self.today
-        to = self.lookup(to) if to else None
-        frm = self.lookup(frm) if frm else None
-        by_src = defaultdict(list)    # entity -> its relationships, as (rel, other end, fact)
+        group = lambda text: {self.lookup(x) for x in text.split(",") if x.strip()} if text else None  # noqa: E731
+        to, frm, within = group(to), group(frm), group(within)
+        if depth is not None:
+            if depth < 1:
+                raise Refused("--depth is at least 1")
+            transitive = True
+        if transitive and not (rel and bool(to) != bool(frm)):
+            raise Refused("--transitive follows one relationship from --to or from --from: give --rel and one of them")
+        by_src, by_dst = defaultdict(list), defaultdict(list)   # entity -> (rel, other end, fact)
         if rel or to or frm:
             for s, r, d, f in self.edges(include_ended=True):
                 if not rel or r == rel:
                     by_src[s].append((r, d, f))
+                    by_dst[d].append((r, s, f))
+        reached = {}                  # entity -> the line through which the search found it
+        if transitive:
+            steps = by_dst if to else by_src
+            seen, frontier = set(to or frm), set(to or frm)
+            for _ in range(depth or len(self.nodes)):
+                nxt = set()
+                for n in sorted(frontier):
+                    for r, other, f in steps.get(n, []):
+                        if other not in seen and self._now(f, today, on):
+                            seen.add(other)
+                            nxt.add(other)
+                            reached[other] = f
+                frontier = nxt
+                if not frontier:
+                    break
         out = []
         for node in sorted(self.nodes.values(), key=lambda n: n.id):
-            if node.merged_into():
+            if node.merged_into() or (within is not None and node.id not in within):
                 continue
             if folder and node.type_folder != nfc(folder).rstrip("/"):
                 continue
@@ -715,14 +742,19 @@ class Store:
                 if not hit:
                     continue
                 why += [f.text for f in hit]
-            if rel or to or frm:
-                if to or not frm:   # it has the relationship, towards `to` if given
-                    hit = [f for r, d, f in by_src.get(node.id, []) if (not to or d == to) and self._now(f, today, on)]
+            if transitive:
+                if node.id not in reached:
+                    continue
+                why.append(reached[node.id].text)
+            elif rel or to or frm:
+                if to or not frm:   # it has the relationship, towards one of `to` if given
+                    hit = [f for r, d, f in by_src.get(node.id, []) if (not to or d in to) and self._now(f, today, on)]
                     if not hit:
                         continue
                     why += [f.text for f in hit]
-                if frm:             # `frm` has the relationship towards it
-                    hit = [f for r, d, f in by_src.get(frm, []) if d == node.id and self._now(f, today, on)]
+                if frm:             # one of `frm` has the relationship towards it
+                    hit = [f for src in sorted(frm) for r, d, f in by_src.get(src, [])
+                           if d == node.id and self._now(f, today, on)]
                     if not hit:
                         continue
                     why += [f.text for f in hit]
@@ -1133,8 +1165,12 @@ def run_change(argv):
     c.add_argument("--type")
     c.add_argument("--prop", help="key or key=value")
     c.add_argument("--rel")
-    c.add_argument("--to", help="entities with --rel towards this entity")
-    c.add_argument("--from", dest="frm", help="entities that this entity has --rel towards")
+    c.add_argument("--to", help="entities with --rel towards this entity (several: separate with commas)")
+    c.add_argument("--from", dest="frm", help="entities that this entity has --rel towards (several: separate with commas)")
+    c.add_argument("--transitive", action="store_true",
+                   help="follow --rel through any number of steps, not just one, from --to or --from")
+    c.add_argument("--depth", type=int, help="at most this many steps (implies --transitive)")
+    c.add_argument("--within", help="only these entities, separated by commas; '-' reads keys from standard input")
     c.add_argument("--on", help="a day (or month or year) instead of today")
     c.add_argument("--why", action="store_true", help="print the lines that matched")
     a = p.parse_args(argv[1:])
@@ -1142,7 +1178,12 @@ def run_change(argv):
     try:
         store = Store(a.store, a.today)
         if a.cmd == "query":
-            hits = store.query(a.name, a.type, a.prop, a.rel, a.to, a.frm, a.on)
+            within = a.within
+            if within == "-":   # keys from another query's output: the first word of each line that is not indented
+                within = ",".join(l.split()[0] for l in sys.stdin if l.strip() and not l.startswith(" "))
+                if not within:
+                    return 1
+            hits = store.query(a.name, a.type, a.prop, a.rel, a.to, a.frm, a.on, a.transitive, a.depth, within)
             for node, why in hits:
                 print("%s  %s%s" % (node.id, node.title, ": " + node.summary[0] if node.summary else ""))
                 if a.why:

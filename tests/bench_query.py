@@ -12,6 +12,7 @@ the answer computed from the world data (tests/questions.py).
   app    Only the commands of tools/graphmd.py (show, query). The solver sends commands the way
          an agent would, reads the printed lines and decides what to ask next.
          Cost: tokens of each command and of what it printed, and the time taken.
+         Run twice: one step at a time, and with --transitive, --within and several keys after --to.
 
 The solvers are scripts, not language models. They show that the format and the rules are enough to
 answer every question by either means, and what each way costs. They do not show that a model reads
@@ -519,6 +520,37 @@ def app_solvers(A):
     return {k: v for k, v in locals().items() if re.match(r"^[qh]\d+$", k)}
 
 
+def app_solvers_more(A):
+    """The same questions with --transitive, --within and several keys after --to and --from."""
+    solvers = app_solvers(A)
+    csv = lambda keys: ",".join(sorted(keys))  # noqa: E731
+
+    def q5():
+        seen = set(A.query("--rel", "depends_on", "--to", "ledger database", "--transitive"))
+        facing = A.query("--within", csv(seen), "--prop", "customer_facing=yes") if seen else []
+        return names(facing) + " (all affected: %s)" % names(seen)
+
+    def q7():
+        owned = A.query("--rel", "owned_by", "--to", "Payments team", "--type", "services")
+        incs = set(A.query("--rel", "affected", "--to", csv(owned))) if owned else set()
+        return "%d: %s" % (len(incs), names(incs))
+
+    def q9():
+        reached = A.query("--rel", "depends_on", "--from", "services/driver-app-backend", "--transitive")
+        return "yes" if "datastores/ledger-db" in reached else "no"
+
+    def h1():
+        seen = set(A.query("--rel", "depends_on", "--to", "Mapwise", "--transitive"))
+        return names(A.query("--rel", "uses", "--to", csv(seen))) if seen else ""
+
+    def h6():
+        services = A.query("--rel", "depends_on", "--to", "Event bus")
+        return names(A.query("--rel", "owned_by", "--from", csv(services))) if services else ""
+
+    solvers.update(q5=q5, q7=q7, q9=q9, h1=h1, h6=h6)
+    return solvers
+
+
 # ---------------------------------------------------------------- the run
 
 def valid_chain(path):
@@ -536,7 +568,8 @@ def run(root, expected):
     rows = []
     for ident in sorted(Q, key=lambda i: (i[0] != "Q", int(i[1:]))):
         row = dict(id=ident)
-        for label, make, solvers in (("basic", Basic, basic_solvers), ("app", App, app_solvers)):
+        for label, make, solvers in (("basic", Basic, basic_solvers), ("app", App, app_solvers),
+                                     ("more", App, app_solvers_more)):
             tool = make(root)
             try:
                 got = solvers(tool)[ident.lower()]()
@@ -550,18 +583,25 @@ def run(root, expected):
 
 def report(title, rows):
     print("\n%s" % title)
-    print("  %-4s | %-30s | %-34s" % ("", "basic tools", "app (graphmd.py)"))
-    print("  %-4s | %-4s %5s %9s %8s | %-4s %5s %9s %8s" % ("q", "ok", "files", "tokens", "", "ok", "calls", "tokens", "seconds"))
+    print("  %-4s | %-18s | %-28s | %-28s" % ("", "basic tools", "app, one step at a time", "app, with the new options"))
+    print("  %-4s | %-3s %5s %8s | %-3s %5s %8s %7s | %-3s %5s %8s %7s" % (
+        "q", "ok", "files", "tokens", "ok", "calls", "tokens", "seconds", "ok", "calls", "tokens", "seconds"))
     for r in rows:
-        b, a = r["basic"], r["app"]
-        print("  %-4s | %-4s %5d %9d %8s | %-4s %5d %9d %8.2f" % (
-            r["id"], "yes" if b["ok"] else "NO", b["calls"], b["tokens"], "", "yes" if a["ok"] else "NO", a["calls"], a["tokens"], a["seconds"]))
+        b, a, m = r["basic"], r["app"], r["more"]
+        print("  %-4s | %-3s %5d %8d | %-3s %5d %8d %7.2f | %-3s %5d %8d %7.2f" % (
+            r["id"], "yes" if b["ok"] else "NO", b["calls"], b["tokens"], "yes" if a["ok"] else "NO", a["calls"], a["tokens"],
+            a["seconds"], "yes" if m["ok"] else "NO", m["calls"], m["tokens"], m["seconds"]))
     med = lambda k, w: sorted(r[w][k] for r in rows)[len(rows) // 2]  # noqa: E731
-    print("  %-4s | %-4s %5d %9d %8s | %-4s %5d %9d %8.2f" % (
-        "med", "%d/%d" % (sum(r["basic"]["ok"] for r in rows), len(rows)), med("calls", "basic"), med("tokens", "basic"), "",
-        "%d/%d" % (sum(r["app"]["ok"] for r in rows), len(rows)), med("calls", "app"), med("tokens", "app"), med("seconds", "app")))
+    ok = lambda w: "%d/%d" % (sum(r[w]["ok"] for r in rows), len(rows))  # noqa: E731
+    print("  %-4s | %-3s %5d %8d | %-3s %5d %8d %7.2f | %-3s %5d %8d %7.2f" % (
+        "med", ok("basic"), med("calls", "basic"), med("tokens", "basic"), ok("app"), med("calls", "app"), med("tokens", "app"),
+        med("seconds", "app"), ok("more"), med("calls", "more"), med("tokens", "more"), med("seconds", "more")))
+    tot = lambda k, w: sum(r[w][k] for r in rows)  # noqa: E731
+    print("  %-4s | %-3s %5d %8d | %-3s %5d %8d %7.2f | %-3s %5d %8d %7.2f" % (
+        "sum", "", tot("calls", "basic"), tot("tokens", "basic"), "", tot("calls", "app"), tot("tokens", "app"),
+        tot("seconds", "app"), "", tot("calls", "more"), tot("tokens", "more"), tot("seconds", "more")))
     for r in rows:
-        for label in ("basic", "app"):
+        for label in ("basic", "app", "more"):
             if not r[label]["ok"]:
                 print("  FAIL %s %s: %s" % (r["id"], label, r[label]["got"]))
 
