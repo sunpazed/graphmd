@@ -18,6 +18,8 @@ Usage:
   graphmd.py edit rename <store> <key> <new name>
   graphmd.py query <store> [--name TEXT] [--type FOLDER] [--prop key[=value]] [--rel NAME]
                            [--to KEY] [--from KEY] [--transitive] [--depth N] [--within KEYS|-] [--on DATE] [--why]
+                           [--to-prop key[=value]] [--from-prop key[=value]]
+                           [--count-in REL | --count-out REL] [--min-count N] [--sort count] [--top N]
 
   Entities are given by key or by name. Every change is checked afterwards; errors are printed.
 
@@ -35,7 +37,7 @@ import os
 import re
 import sys
 import unicodedata
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 LINK = r"\[\[(?P<target>[^\]|#]+)(?:\|[^\]]*)?\]\]"
 ANY_LINK_RE = re.compile(LINK)
@@ -292,6 +294,7 @@ class Store:
         self.index_files = []
         self.files = {}          # key -> path, for entities and continuation files
         self.problems = []
+        self.counts = Counter()  # by key, from the last query that counted
         self._load()
 
     # ---------- loading ----------
@@ -676,8 +679,16 @@ class Store:
         """Whether a fact counts for a query: it held on the day, or it is a dated occurrence and no day was asked for."""
         return self.holds(f, day) or (not on and bool(f.details.get("on")))
 
+    def _has_prop(self, key, spec, day, on):
+        """Whether an entity has a property, 'key' or 'key=value', that held on the day."""
+        k, _, v = spec.partition("=")
+        node = self.nodes.get(key)
+        return bool(node) and any(f.kind == "prop" and f.key == k and (not v or f.value.casefold() == v.strip().casefold())
+                                  and self._now(f, day, on) for f in node.facts)
+
     def query(self, name=None, folder=None, prop=None, rel=None, to=None, frm=None, on=None,
-              transitive=False, depth=None, within=None):
+              transitive=False, depth=None, within=None, to_prop=None, from_prop=None,
+              count_in=None, count_out=None, min_count=None, sort=None, top=None):
         """Entities that match every filter. Returns [(node, [lines that matched])].
 
         name        text in the name, an alternative name or the key
@@ -689,6 +700,11 @@ class Store:
         transitive  follow `rel` through any number of steps from `to` or `frm`, not just one
         depth       at most this many steps (implies transitive)
         within      only these entities: keys or names, separated by commas
+        to_prop     keep entities that have `rel` towards an entity with this property ('key' or 'key=value')
+        from_prop   keep entities that an entity with this property has `rel` towards
+        count_in    count the relationships with this name that point at each entity (count_out: that start from it)
+        min_count, sort ('count'), top   keep entities with at least this count; order by count, then key; keep the first few
+                    The counts are in self.counts, by key, after the query.
         on          a day, or the part of one that is known; default today. Dated occurrences count without it."""
         day = last_day(on) if on and on.count("-") < 2 else on
         if on and not valid_date(on):
@@ -702,12 +718,28 @@ class Store:
             transitive = True
         if transitive and not (rel and bool(to) != bool(frm)):
             raise Refused("--transitive follows one relationship from --to or from --from: give --rel and one of them")
+        if transitive and (to_prop or from_prop):
+            raise Refused("--to-prop and --from-prop look at one step; they do not go with --transitive")
+        if (to_prop or from_prop) and not rel:
+            raise Refused("--to-prop and --from-prop need --rel")
+        if count_in and count_out:
+            raise Refused("count one direction: --count-in or --count-out")
+        counting = count_in or count_out
+        if (min_count is not None or sort or top is not None) and not counting:
+            raise Refused("--min-count, --sort and --top work on a count: give --count-in or --count-out")
+        if sort not in (None, "count"):
+            raise Refused("--sort can only be 'count'")
         by_src, by_dst = defaultdict(list), defaultdict(list)   # entity -> (rel, other end, fact)
         if rel or to or frm:
             for s, r, d, f in self.edges(include_ended=True):
                 if not rel or r == rel:
                     by_src[s].append((r, d, f))
                     by_dst[d].append((r, s, f))
+        counts = Counter()
+        if counting:
+            for s, r, d, f in self.edges(include_ended=True):
+                if r == (count_in or count_out) and self._now(f, today, on):
+                    counts[d if count_in else s] += 1
         reached = {}                  # entity -> the line through which the search found it
         if transitive:
             steps = by_dst if to else by_src
@@ -729,6 +761,8 @@ class Store:
                 continue
             if folder and node.type_folder != nfc(folder).rstrip("/"):
                 continue
+            if counting and counts[node.id] < (min_count or 0):
+                continue
             why = []
             if name:
                 names = [node.id, node.title or ""] + node.other_names()
@@ -747,8 +781,10 @@ class Store:
                     continue
                 why.append(reached[node.id].text)
             elif rel or to or frm:
-                if to or not frm:   # it has the relationship, towards one of `to` if given
-                    hit = [f for r, d, f in by_src.get(node.id, []) if (not to or d in to) and self._now(f, today, on)]
+                if to or to_prop or not (frm or from_prop):   # it has the relationship, towards one of `to` if given
+                    hit = [f for r, d, f in by_src.get(node.id, [])
+                           if (not to or d in to) and self._now(f, today, on)
+                           and (not to_prop or self._has_prop(d, to_prop, today, on))]
                     if not hit:
                         continue
                     why += [f.text for f in hit]
@@ -758,7 +794,18 @@ class Store:
                     if not hit:
                         continue
                     why += [f.text for f in hit]
+                if from_prop:       # an entity with the property has the relationship towards it
+                    hit = [f for r, s, f in by_dst.get(node.id, [])
+                           if self._now(f, today, on) and self._has_prop(s, from_prop, today, on)]
+                    if not hit:
+                        continue
+                    why += [f.text for f in hit]
             out.append((node, why))
+        if sort:
+            out.sort(key=lambda item: (-counts[item[0].id], item[0].id))
+        if top is not None:
+            out = out[:top]
+        self.counts = counts
         return out
 
     # ---------- changing ----------
@@ -1171,6 +1218,13 @@ def run_change(argv):
                    help="follow --rel through any number of steps, not just one, from --to or --from")
     c.add_argument("--depth", type=int, help="at most this many steps (implies --transitive)")
     c.add_argument("--within", help="only these entities, separated by commas; '-' reads keys from standard input")
+    c.add_argument("--to-prop", help="with --rel: keep entities whose relationship points at an entity with this property")
+    c.add_argument("--from-prop", help="with --rel: keep entities that an entity with this property has the relationship towards")
+    c.add_argument("--count-in", help="count the relationships with this name that point at each entity")
+    c.add_argument("--count-out", help="count the relationships with this name that start from each entity")
+    c.add_argument("--min-count", type=int, help="with a count: keep entities with at least this many")
+    c.add_argument("--sort", choices=["count"], help="with a count: most first, ties by key")
+    c.add_argument("--top", type=int, help="with a count: keep the first few after sorting")
     c.add_argument("--on", help="a day (or month or year) instead of today")
     c.add_argument("--why", action="store_true", help="print the lines that matched")
     a = p.parse_args(argv[1:])
@@ -1183,9 +1237,12 @@ def run_change(argv):
                 within = ",".join(l.split()[0] for l in sys.stdin if l.strip() and not l.startswith(" "))
                 if not within:
                     return 1
-            hits = store.query(a.name, a.type, a.prop, a.rel, a.to, a.frm, a.on, a.transitive, a.depth, within)
+            hits = store.query(a.name, a.type, a.prop, a.rel, a.to, a.frm, a.on, a.transitive, a.depth, within,
+                               a.to_prop, a.from_prop, a.count_in, a.count_out, a.min_count, a.sort, a.top)
+            counted = a.count_in or a.count_out
             for node, why in hits:
-                print("%s  %s%s" % (node.id, node.title, ": " + node.summary[0] if node.summary else ""))
+                print("%s  %s%s%s" % (node.id, "count=%d  " % store.counts[node.id] if counted else "", node.title,
+                                       ": " + node.summary[0] if node.summary else ""))
                 if a.why:
                     for line in why:
                         print("    " + line)

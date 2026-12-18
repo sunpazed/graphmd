@@ -9,7 +9,8 @@ every answer compared with the answer computed straight from tests/world.py.
 
   basic         open a file, list a folder; follow the README rules
   app           the commands of tools/graphmd.py, one step at a time (before --transitive and --within)
-  app, options  the same, with --transitive, --within and several keys after --to and --from
+  app, options  the same, with --transitive, --within, several keys after --to and --from, --to-prop,
+                --from-prop, and counts (--count-in with --sort and --top)
 
 Questions marked "scan" start from every entity of a type, so their cost grows with the store.
 The others start from one named entity, so their cost should not.
@@ -238,19 +239,24 @@ def app_solvers(A, more=False):
         return "%s; %s" % (names(team), names(each("leads", "to", team, "--on", "2024-01-15")))
 
     def x4():
+        if more:
+            rows = [l.split() for l in A.run("query", "--type", "teams", "--count-in", "member_of", "--sort", "count", "--top", "3")
+                    if l and not l.startswith(" ")]
+            return "; ".join("%s %s" % (r[0], r[1].split("=")[1]) for r in rows if len(r) > 1 and r[1].startswith("count="))
         count = Counter()
         for k, facts in A.why("--type", "people", "--rel", "member_of"):
             count.update(f.other for f in facts)
         return "; ".join("%s %d" % (t, c) for t, c in sorted(count.items(), key=lambda kv: (-kv[1], kv[0]))[:3])
 
     def x5():
+        if more:
+            people = set(A.query("--type", "people", "--rel", "responded_to", "--to-prop", "severity=sev1")) | \
+                set(A.query("--type", "people", "--rel", "commanded_by", "--from-prop", "severity=sev1"))
+            return names(each("member_of", "from", people))
         incidents = A.query("--type", "incidents", "--prop", "severity=sev1")
-        if more and incidents:
-            people = set(A.query("--rel", "responded_to", "--to", CSV(incidents))) | set(A.query("--rel", "commanded_by", "--from", CSV(incidents)))
-        else:
-            people = set()
-            for i in incidents:
-                people |= set(A.query("--rel", "responded_to", "--to", i)) | set(A.query("--rel", "commanded_by", "--from", i))
+        people = set()
+        for i in incidents:
+            people |= set(A.query("--rel", "responded_to", "--to", i)) | set(A.query("--rel", "commanded_by", "--from", i))
         return names(each("member_of", "from", people))
 
     def x6():

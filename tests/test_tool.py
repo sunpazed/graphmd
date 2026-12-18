@@ -17,6 +17,11 @@ sys.path.insert(0, os.path.join(HERE, "..", "tools"))
 import graphmd  # noqa: E402
 import build  # noqa: E402
 from build import write_gm  # noqa: E402
+from world import E as world_E_list, N  # noqa: E402
+
+
+def world_E():
+    return world_E_list
 
 
 def edges(root):
@@ -473,6 +478,30 @@ def main():
             rel="depends_on", to="services/api-gateway", transitive=True)]
         assert "services/auth-service" in loop and "services/api-gateway" not in loop, loop
         print("ok  query follows a relationship through several steps, limits it to a set and takes several keys")
+
+        # 16. query counts relationships and filters on a property of the far end.
+        st = graphmd.Store(root12, "2026-12-15")
+        top = st.query(folder="teams", count_in="member_of", sort="count", top=3)
+        want = sorted(((sum(1 for x, r, d, f, u in world_E() if r == "member_of" and d == t and u is None), t)
+                       for t in [n for n in graphmd.Store(root12).nodes if n.startswith("teams/")]), key=lambda kv: (-kv[0], kv[1]))[:3]
+        assert [(st.counts[n.id], n.id) for n, _ in top] == want, (top, want)
+        assert [n.id for n, _ in st.query(folder="people", count_in="managed_by", min_count=2)] == \
+            ["people/hannah-brooks", "people/paulo-mendes", "people/yuki-sato"]
+        sev1 = [i for i in N if i.startswith("incidents/") and any(p[0] == "severity" and p[1] == "sev1" for p in N[i]["props"])]
+        who = {x for x, r, d, f, u in world_E() if r == "responded_to" and d in sev1 and u is None}
+        got = [n.id for n, _ in st.query(folder="people", rel="responded_to", to_prop="severity=sev1")]
+        assert got == sorted(build.key(p) for p in who), got
+        cmd = {d for x, r, d, f, u in world_E() if r == "commanded_by" and x in sev1 and u is None}
+        got = [n.id for n, _ in st.query(folder="people", rel="commanded_by", from_prop="severity=sev1")]
+        assert got == sorted(build.key(p) for p in cmd), got
+        for bad in (dict(sort="count"), dict(top=3), dict(to_prop="x=1"), dict(count_in="a", count_out="b"),
+                    dict(rel="depends_on", to="services/api-gateway", transitive=True, to_prop="x")):
+            try:
+                st.query(**bad)
+                raise AssertionError("should refuse %s" % (bad,))
+            except graphmd.Refused:
+                pass
+        print("ok  query counts relationships, sorts and trims by count, and filters on a property of the far end")
     finally:
         build.SPLIT_INDEX, build.SPLIT_AT = split
         shutil.rmtree(tmp)
