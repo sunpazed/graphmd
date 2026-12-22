@@ -17,7 +17,8 @@ Usage:
   graphmd.py edit set <store> <key> <prop> <value> [--from DATE] [--old VALUE] [--add]
   graphmd.py edit rename <store> <key> <new name>
   graphmd.py query <store> [--name TEXT] [--type FOLDER] [--prop key[=value]] [--rel NAME]
-                           [--to KEY] [--from KEY] [--transitive] [--depth N] [--within KEYS|-] [--on DATE] [--why]
+                           [--to KEY] [--from KEY] [--transitive] [--depth N] [--within KEYS|-] [--why]
+                           [--during PERIOD | --on DATE] [--throughout | --started | --ended]
                            [--to-prop key[=value]] [--from-prop key[=value]]
                            [--count-in REL | --count-out REL] [--min-count N] [--sort count] [--top N]
 
@@ -242,6 +243,23 @@ def valid_date(text):
         return True
     except ValueError:
         return False
+
+
+DAWN, NEVER = "0000-01-01", "9999-12-31"   # an unknown start, and no end
+
+
+def period(text):
+    """'2024', '2024-03', '2024-06-30', '2024-01-01/2024-12-31', '2025-03/..' or '/2024-09-30'
+    -> (first day, last day). A year or a month is the whole of it; an empty or '..' side has no limit."""
+    a, b = text.split("/", 1) if "/" in text else (text, text)
+    for side in (a, b):
+        if side and side != ".." and not valid_date(side):
+            raise Refused("'%s' is not a date like 2024-06-30, or a period like 2024-01/2024-06" % text)
+    start = first_day(a) if a and a != ".." else DAWN
+    end = last_day(b) if b and b != ".." else NEVER
+    if start > end:
+        raise Refused("'%s' starts after it ends" % text)
+    return start, end
 
 
 def first_day(text):
@@ -655,40 +673,72 @@ class Store:
             raise Refused("'%s' could be any of: %s" % (ref, ", ".join(found)))
         raise Refused("no entity '%s'; look in the index, including alternative names" % ref)
 
-    def holds(self, f, day):
-        """Whether a fact was true on `day` (YYYY-MM-DD). Facts marked ! never were.
+    def bounds(self, f):
+        """When a fact was true, as far as its dates say: (earliest start, latest start, earliest end, latest end).
 
-        Without dates, an unstruck fact is true up to today; a struck-out one cannot be placed, so it is not.
-        A start that is unknown or an end that is unknown does not rule the day out."""
-        d = f.details
+        A year or a month in a date is the whole of it. A fact that is not struck out is true today; a struck-out
+        one ended before today. Without dates, the store does not say when either began or ended."""
+        d, today = f.details, self.today
+        if d.get("on"):                                     # an occurrence on one day, month or year
+            return first_day(d["on"]), first_day(d["on"]), last_day(d["on"]), last_day(d["on"])
+        if not d.get("range") or d["range"] == "/":
+            return (DAWN, today, today, NEVER) if f.current else (DAWN, day_before(today), DAWN, day_before(today))
+        start = first_day(d["from"]) if d.get("from") else None
+        if d.get("until"):
+            e1 = e2 = last_day(d["until"])
+        elif d.get("open"):                                 # no end planned
+            e1 = e2 = NEVER
+        elif f.current:                                     # ends on a day not yet known
+            e1, e2 = max(today, start or today), NEVER
+        else:                                               # ended on a day not known
+            e1, e2 = start or DAWN, day_before(today)
+        if start:
+            return start, start, e1, e2
+        return DAWN, (min(e2, today) if f.current else e2), e1, e2
+
+    def status(self, f, a, b, mode="overlap"):
+        """Whether a fact matches the period from day a to day b: 2 certainly, 1 possibly, 0 not.
+
+        overlap     true on some day of the period
+        throughout  true on every day of the period
+        started     began in the period; needs a recorded start
+        ended       ended, or is planned to end, in the period; needs a recorded or bounded end"""
         if f.wrong:
-            return False
-        if d.get("on"):
-            return first_day(d["on"]) <= day <= last_day(d["on"])
-        if not d.get("range"):
-            return f.current and day <= self.today
-        if d.get("from") and day < first_day(d["from"]):
-            return False
-        if d.get("until") and day > last_day(d["until"]):
-            return False
-        if f.current and not d.get("until") and day > self.today:
-            return False
-        return True
+            return 0
+        if mode in ("started", "ended") and not (f.details.get("range") or f.details.get("on")):
+            return 0
+        s1, s2, e1, e2 = self.bounds(f)
+        if mode == "overlap":
+            yes, no = s2 <= b and e1 >= a, s1 > b or e2 < a
+        elif mode == "throughout":
+            yes, no = s2 <= a and e1 >= b, s1 > a or e2 < b
+        elif mode == "started":
+            yes, no = a <= s1 and s2 <= b, s1 == DAWN or s2 < a or s1 > b
+        else:
+            yes, no = a <= e1 and e2 <= b, e2 == NEVER or e2 < a or e1 > b
+        return 0 if no else 2 if yes else 1
 
-    def _now(self, f, day, on):
-        """Whether a fact counts for a query: it held on the day, or it is a dated occurrence and no day was asked for."""
-        return self.holds(f, day) or (not on and bool(f.details.get("on")))
+    def holds(self, f, day):
+        """Whether a fact was certainly true on `day` (YYYY-MM-DD)."""
+        return self.status(f, day, day) == 2
 
-    def _has_prop(self, key, spec, day, on):
-        """Whether an entity has a property, 'key' or 'key=value', that held on the day."""
+    def _rank(self, f, when):
+        """How a fact counts for a query: a dated occurrence counts when no period was asked for."""
+        a, b, mode, asked = when
+        if not asked and f.details.get("on") and not f.wrong:
+            return 2
+        return self.status(f, a, b, mode)
+
+    def _prop_rank(self, key, spec, when):
+        """The best rank of an entity's property, 'key' or 'key=value', in the period."""
         k, _, v = spec.partition("=")
         node = self.nodes.get(key)
-        return bool(node) and any(f.kind == "prop" and f.key == k and (not v or f.value.casefold() == v.strip().casefold())
-                                  and self._now(f, day, on) for f in node.facts)
+        return max([self._rank(f, when) for f in node.facts if f.kind == "prop" and f.key == k
+                    and (not v or f.value.casefold() == v.strip().casefold())] if node else [], default=0)
 
     def query(self, name=None, folder=None, prop=None, rel=None, to=None, frm=None, on=None,
               transitive=False, depth=None, within=None, to_prop=None, from_prop=None,
-              count_in=None, count_out=None, min_count=None, sort=None, top=None):
+              count_in=None, count_out=None, min_count=None, sort=None, top=None, during=None, mode="overlap"):
         """Entities that match every filter. Returns [(node, [lines that matched])].
 
         name        text in the name, an alternative name or the key
@@ -705,11 +755,21 @@ class Store:
         count_in    count the relationships with this name that point at each entity (count_out: that start from it)
         min_count, sort ('count'), top   keep entities with at least this count; order by count, then key; keep the first few
                     The counts are in self.counts, by key, after the query.
-        on          a day, or the part of one that is known; default today. Dated occurrences count without it."""
-        day = last_day(on) if on and on.count("-") < 2 else on
-        if on and not valid_date(on):
-            raise Refused("'%s' is not a date like 2024-06-30" % on)
-        today = day or self.today
+        during      a period in the spec's notation: '2024', '2024-03', '2024-01-01/2024-12-31', '2025-03/..';
+                    default today. Dated occurrences count when no period is given.
+        on          the same as `during` with one day, month or year
+        mode        'overlap' (true at some time in the period), 'throughout', 'started' or 'ended'
+                    Entities that only possibly match, because a date is not known, are in self.possible
+                    as [(node, [lines])] after the query; counts include only certain matches."""
+        if on and during:
+            raise Refused("give --during or --on, not both")
+        if mode not in ("overlap", "throughout", "started", "ended"):
+            raise Refused("unknown mode '%s'" % mode)
+        text = during or on
+        if mode in ("started", "ended") and not text:
+            raise Refused("--started and --ended need --during or --on")
+        a, b = period(text) if text else (self.today, self.today)
+        when = (a, b, mode, bool(text))
         group = lambda text: {self.lookup(x) for x in text.split(",") if x.strip()} if text else None  # noqa: E731
         to, frm, within = group(to), group(frm), group(within)
         if depth is not None:
@@ -738,24 +798,25 @@ class Store:
         counts = Counter()
         if counting:
             for s, r, d, f in self.edges(include_ended=True):
-                if r == (count_in or count_out) and self._now(f, today, on):
+                if r == (count_in or count_out) and self._rank(f, when) == 2:
                     counts[d if count_in else s] += 1
-        reached = {}                  # entity -> the line through which the search found it
-        if transitive:
+        reached = {}                  # entity -> (rank, the line through which the search found it)
+        if transitive:                # every step must hold in the period; a possible step makes the rest possible
             steps = by_dst if to else by_src
-            seen, frontier = set(to or frm), set(to or frm)
-            for _ in range(depth or len(self.nodes)):
-                nxt = set()
-                for n in sorted(frontier):
-                    for r, other, f in steps.get(n, []):
-                        if other not in seen and self._now(f, today, on):
-                            seen.add(other)
-                            nxt.add(other)
-                            reached[other] = f
-                frontier = nxt
-                if not frontier:
-                    break
-        out = []
+            for least in (2, 1):
+                seen, frontier = set(to or frm), set(to or frm)
+                for _ in range(depth or len(self.nodes)):
+                    nxt = set()
+                    for n in sorted(frontier):
+                        for r, other, f in steps.get(n, []):
+                            if other not in seen and self._rank(f, when) >= least:
+                                seen.add(other)
+                                nxt.add(other)
+                                reached.setdefault(other, (least, f))
+                    frontier = nxt
+                    if not frontier:
+                        break
+        out, possible = [], []
         for node in sorted(self.nodes.values(), key=lambda n: n.id):
             if node.merged_into() or (within is not None and node.id not in within):
                 continue
@@ -763,50 +824,59 @@ class Store:
                 continue
             if counting and counts[node.id] < (min_count or 0):
                 continue
-            why = []
+            why, rank = [], 2
             if name:
                 names = [node.id, node.title or ""] + node.other_names()
                 if not any(nfc(name).casefold() in x.casefold() for x in names):
                     continue
             if prop:
                 k, _, v = prop.partition("=")
-                hit = [f for f in node.facts if f.kind == "prop" and f.key == k
-                       and (not v or f.value.casefold() == v.strip().casefold())
-                       and self._now(f, today, on)]
+                hit = [(self._rank(f, when), f) for f in node.facts if f.kind == "prop" and f.key == k
+                       and (not v or f.value.casefold() == v.strip().casefold())]
+                hit = [(r, f) for r, f in hit if r]
                 if not hit:
                     continue
-                why += [f.text for f in hit]
+                rank = min(rank, max(r for r, f in hit))
+                why += [f.text for r, f in hit]
             if transitive:
                 if node.id not in reached:
                     continue
-                why.append(reached[node.id].text)
+                rank = min(rank, reached[node.id][0])
+                why.append(reached[node.id][1].text)
             elif rel or to or frm:
                 if to or to_prop or not (frm or from_prop):   # it has the relationship, towards one of `to` if given
-                    hit = [f for r, d, f in by_src.get(node.id, [])
-                           if (not to or d in to) and self._now(f, today, on)
-                           and (not to_prop or self._has_prop(d, to_prop, today, on))]
-                    if not hit:
+                    hit = [(min(self._rank(f, when), self._prop_rank(d, to_prop, when) if to_prop else 2), f)
+                           for r, d, f in by_src.get(node.id, []) if not to or d in to]
+                    rank, why = self._keep(hit, rank, why)
+                    if not rank:
                         continue
-                    why += [f.text for f in hit]
                 if frm:             # one of `frm` has the relationship towards it
-                    hit = [f for src in sorted(frm) for r, d, f in by_src.get(src, [])
-                           if d == node.id and self._now(f, today, on)]
-                    if not hit:
+                    hit = [(self._rank(f, when), f) for src in sorted(frm) for r, d, f in by_src.get(src, [])
+                           if d == node.id]
+                    rank, why = self._keep(hit, rank, why)
+                    if not rank:
                         continue
-                    why += [f.text for f in hit]
                 if from_prop:       # an entity with the property has the relationship towards it
-                    hit = [f for r, s, f in by_dst.get(node.id, [])
-                           if self._now(f, today, on) and self._has_prop(s, from_prop, today, on)]
-                    if not hit:
+                    hit = [(min(self._rank(f, when), self._prop_rank(s, from_prop, when)), f)
+                           for r, s, f in by_dst.get(node.id, [])]
+                    rank, why = self._keep(hit, rank, why)
+                    if not rank:
                         continue
-                    why += [f.text for f in hit]
-            out.append((node, why))
+            (out if rank == 2 else possible).append((node, why))
         if sort:
             out.sort(key=lambda item: (-counts[item[0].id], item[0].id))
         if top is not None:
             out = out[:top]
-        self.counts = counts
+        self.counts, self.possible = counts, possible
         return out
+
+    @staticmethod
+    def _keep(hit, rank, why):
+        """Fold one filter's (rank, fact) hits into the entity's rank and its matching lines."""
+        hit = [(r, f) for r, f in hit if r]
+        if not hit:
+            return 0, why
+        return min(rank, max(r for r, f in hit)), why + [f.text for r, f in hit]
 
     # ---------- changing ----------
     def node(self, ref):
@@ -1225,7 +1295,13 @@ def run_change(argv):
     c.add_argument("--min-count", type=int, help="with a count: keep entities with at least this many")
     c.add_argument("--sort", choices=["count"], help="with a count: most first, ties by key")
     c.add_argument("--top", type=int, help="with a count: keep the first few after sorting")
-    c.add_argument("--on", help="a day (or month or year) instead of today")
+    c.add_argument("--during", help="a period in the spec's notation: 2024, 2024-03, 2024-01-01/2024-12-31, 2025-03/..")
+    c.add_argument("--on", help="a day, month or year instead of today: the same as --during with one date")
+    m = c.add_mutually_exclusive_group()
+    m.add_argument("--throughout", dest="mode", action="store_const", const="throughout",
+                   help="true on every day of the period, not just some")
+    m.add_argument("--started", dest="mode", action="store_const", const="started", help="began in the period")
+    m.add_argument("--ended", dest="mode", action="store_const", const="ended", help="ended in the period")
     c.add_argument("--why", action="store_true", help="print the lines that matched")
     a = p.parse_args(argv[1:])
     mirrored = not a.write_once
@@ -1238,7 +1314,8 @@ def run_change(argv):
                 if not within:
                     return 1
             hits = store.query(a.name, a.type, a.prop, a.rel, a.to, a.frm, a.on, a.transitive, a.depth, within,
-                               a.to_prop, a.from_prop, a.count_in, a.count_out, a.min_count, a.sort, a.top)
+                               a.to_prop, a.from_prop, a.count_in, a.count_out, a.min_count, a.sort, a.top,
+                               during=a.during, mode=a.mode or "overlap")
             counted = a.count_in or a.count_out
             for node, why in hits:
                 print("%s  %s%s%s" % (node.id, "count=%d  " % store.counts[node.id] if counted else "", node.title,
@@ -1246,7 +1323,15 @@ def run_change(argv):
                 if a.why:
                     for line in why:
                         print("    " + line)
-            print("%d found" % len(hits), file=sys.stderr)
+            if store.possible:    # on stderr, so that a pipe into --within - takes only the certain matches
+                print("possibly, because a date is not known:", file=sys.stderr)
+                for node, why in store.possible:
+                    print("  %s  %s" % (node.id, node.title), file=sys.stderr)
+                    if a.why:
+                        for line in why:
+                            print("      " + line, file=sys.stderr)
+            print("%d found%s" % (len(hits), ", %d possibly" % len(store.possible) if store.possible else ""),
+                  file=sys.stderr)
             return 0 if hits else 1
         warnings = []
         if a.cmd == "add" and a.what == "entity":

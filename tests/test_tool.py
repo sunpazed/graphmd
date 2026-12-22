@@ -4,6 +4,8 @@
   python3 tests/test_tool.py
 """
 
+import contextlib
+import io
 import os
 import re
 import shutil
@@ -375,6 +377,57 @@ def main():
         assert [p[0] for p in probs] == ["note"] and "alternative name 'sam'" in probs[0][3], probs
         print("ok  quoted detail values with commas and !, and a shared alternative name reported as a note")
 
+        # 19. query --during: a period in the spec's notation, four modes, and matches that are only possible.
+        root12 = os.path.join(tmp, "during")
+        shutil.copytree(os.path.join(HERE, "..", "examples", "company-memory"), root12)
+        st = lambda: graphmd.Store(root12, today="2026-12-22")  # noqa: E731
+        q = lambda **kw: [n.id for n, _ in st().query(**kw)]   # noqa: E731
+        payments, platform = dict(rel="member_of", to="teams/payments"), dict(rel="member_of", to="teams/platform")
+        assert q(during="2024", **payments) == ["people/alice-chen", "people/sam-patel"]
+        assert q(during="2024", mode="throughout", **payments) == ["people/alice-chen"]
+        assert q(rel="member_of", during="2024", mode="ended") == ["people/sam-patel"]
+        assert q(rel="member_of", during="2024", mode="started") == ["people/sam-patel"]
+        assert q(rel="member_of", during="2027-01", mode="started") == ["people/alice-chen"]
+        assert q(on="2024-03", **platform) == ["people/tomás-herrera"]             # a month is the whole month
+        assert q(on="2024-09", **payments) == ["people/alice-chen", "people/sam-patel"]  # Sam left on its last day
+        assert q(during="2027-02/..", **platform) == ["people/alice-chen", "people/sam-patel", "people/tomás-herrera"]
+        assert q(during="/2018-12-31", **payments) == ["people/tomás-herrera"]   # true on his last day there
+        store = st()   # his start there is not known, so earlier in 2018 he only possibly was a member
+        assert store.query(during="2018-06", **payments) == [] and [n.id for n, _ in store.possible] == ["people/tomás-herrera"]
+        assert q(rel="reports_to", to="people/alice-chen", during="2025") == []   # marked ! as never true
+        for bad, kw in [("2024-13", {}), ("2025/2024", {}), ("2024", {"mode": "started", "on": "2024"})]:
+            try:
+                st().query(during=bad, **kw) if "on" not in kw else st().query(**dict(kw, during="2024"))
+                raise AssertionError("should refuse %s %s" % (bad, kw))
+            except graphmd.Refused:
+                pass
+        try:
+            st().query(rel="member_of", mode="ended")
+            raise AssertionError("--ended needs a period")
+        except graphmd.Refused:
+            pass
+        # Tomás leaves Platform on a day the store does not know: struck out, with an unknown end.
+        for f in ("people/tomás-herrera.md", "teams/platform.member_of.md"):
+            edit(os.path.join(root12, f), lambda t: re.sub(r"- (member_of (?:->|<-) \[\[(?:teams/platform|people/tomás-herrera)\]\]) \(2019/\.\.\)",
+                                                          r"- ~~\1~~ (2019/)", t))
+        assert not errors(root12), errors(root12)
+        store = st()
+        assert [n.id for n, _ in store.query(**platform)] == ["people/sam-patel"] and store.possible == []  # ended before today
+        assert [n.id for n, _ in store.query(during="2023", **platform)] == [] and \
+            [n.id for n, _ in store.possible] == ["people/tomás-herrera"]
+        assert [n.id for n, _ in store.query(during="2018", **platform)] == [] and store.possible == []    # before it began
+        assert q(rel="member_of", during="2025", mode="ended") == [] and \
+            [n.id for n, _ in (lambda s: (s.query(rel="member_of", during="2025", mode="ended"), s.possible)[1])(st())] == \
+            ["people/tomás-herrera"]
+        # On the command line, possible matches go to stderr, so a pipe takes only the certain ones.
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = graphmd.main(["graphmd.py", "query", root12, "--rel", "member_of", "--to", "teams/platform",
+                                 "--during", "2023", "--today", "2026-12-22"])
+        assert code == 1 and out.getvalue() == "" and "possibly" in err.getvalue() and "people/tomás-herrera" in err.getvalue() \
+            and "0 found, 1 possibly" in err.getvalue(), (out.getvalue(), err.getvalue())
+        print("ok  query --during: periods, four modes, a planned move, never-true facts, and possible matches on stderr")
+
         # 13. The seed is the template in SPEC.md, word for word.
         with open(os.path.join(HERE, "..", "SPEC.md"), encoding="utf-8") as fh:
             spec = fh.read()
@@ -430,7 +483,10 @@ def main():
             st().set_prop("priya-nair", "role", "tech lead", "2026-07-01")
             assert errors(root11) == [], errors(root11)
             assert [n.id for n, _ in st().query(prop="role=tech lead")] == ["people/priya-nair"]
-            assert [n.id for n, _ in st().query(prop="role=backend engineer", on="2026-02-01")] == ["people/priya-nair"]
+            store = st()   # the first role had no start date, so before its last day it only possibly held
+            assert store.query(prop="role=backend engineer", on="2026-02-01") == [] and \
+                [n.id for n, _ in store.possible] == ["people/priya-nair"], store.possible
+            assert [n.id for n, _ in st().query(prop="role=backend engineer", on="2026-06-30")] == ["people/priya-nair"]
             assert st().query(prop="role=backend engineer") == []
 
             st().add_link("priya-nair", "works_on", "projects/eta-v2", {})
