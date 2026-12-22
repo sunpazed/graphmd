@@ -10,6 +10,20 @@ Usage:
   graphmd.py show <store> <key>       facts about one entity, both directions
   graphmd.py fix <store>              add missing mirror lines and index lines
 
+  graphmd.py add entity <store> <type> <name> --summary TEXT [--aka NAME] [--prop key=value] [--key KEY] [--force]
+  graphmd.py add link <store> <from> <rel> <to> [--from DATE] [--until DATE] [--details TEXT]
+  graphmd.py edit end <store> <from> <rel> <to> [--until DATE]       strike out at both ends
+  graphmd.py edit correct <store> <from> <rel> <to> --reason TEXT    mark as never true, at both ends
+  graphmd.py edit set <store> <key> <prop> <value> [--from DATE] [--old VALUE] [--add]
+  graphmd.py edit rename <store> <key> <new name>
+  graphmd.py query <store> [--name TEXT] [--type FOLDER] [--prop key[=value]] [--rel NAME]
+                           [--to KEY] [--from KEY] [--transitive] [--depth N] [--within KEYS|-] [--why]
+                           [--during PERIOD | --on DATE] [--throughout | --started | --ended]
+                           [--to-prop key[=value]] [--from-prop key[=value]]
+                           [--count-in REL | --count-out REL] [--min-count N] [--sort count] [--top N]
+
+  Entities are given by key or by name. Every change is checked afterwards; errors are printed.
+
 Options:
   --write-once        the store writes each relationship only in the file it
                       starts from: missing <- lines are not errors, and fix
@@ -24,7 +38,7 @@ import os
 import re
 import sys
 import unicodedata
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 LINK = r"\[\[(?P<target>[^\]|#]+)(?:\|[^\]]*)?\]\]"
 ANY_LINK_RE = re.compile(LINK)
@@ -231,6 +245,23 @@ def valid_date(text):
         return False
 
 
+DAWN, NEVER = "0000-01-01", "9999-12-31"   # an unknown start, and no end
+
+
+def period(text):
+    """'2024', '2024-03', '2024-06-30', '2024-01-01/2024-12-31', '2025-03/..' or '/2024-09-30'
+    -> (first day, last day). A year or a month is the whole of it; an empty or '..' side has no limit."""
+    a, b = text.split("/", 1) if "/" in text else (text, text)
+    for side in (a, b):
+        if side and side != ".." and not valid_date(side):
+            raise Refused("'%s' is not a date like 2024-06-30, or a period like 2024-01/2024-06" % text)
+    start = first_day(a) if a and a != ".." else DAWN
+    end = last_day(b) if b and b != ".." else NEVER
+    if start > end:
+        raise Refused("'%s' starts after it ends" % text)
+    return start, end
+
+
 def first_day(text):
     return text + ["-01-01", "-01"][text.count("-")] if text.count("-") < 2 else text
 
@@ -281,6 +312,7 @@ class Store:
         self.index_files = []
         self.files = {}          # key -> path, for entities and continuation files
         self.problems = []
+        self.counts = Counter()  # by key, from the last query that counted
         self._load()
 
     # ---------- loading ----------
@@ -387,20 +419,22 @@ class Store:
                 break
             elif line.strip() and node.title is not None:
                 node.summary.append(line.strip())
-        self._load_facts(node, path)
+        self._load_facts(node, path, lines)
         self.nodes[node_id] = node
 
-    def _load_facts(self, node, path):
+    def _load_facts(self, node, path, lines=None):
         """Facts are the `- ` lines above the file's first `## ` heading; the rest is free text."""
+        if lines is None:
+            with open(path, encoding="utf-8") as fh:
+                lines = fh.read().split("\n")
         in_notes = False
-        with open(path, encoding="utf-8") as fh:
-            for i, line in enumerate(fh.read().split("\n"), 1):
-                if line.startswith("## "):
-                    in_notes = True
-                elif in_notes:
-                    node.notes.append(line)
-                elif line.startswith("- "):
-                    node.facts.append(Fact(node, i, line, path))
+        for i, line in enumerate(lines, 1):
+            if line.startswith("## "):
+                in_notes = True
+            elif in_notes:
+                node.notes.append(line)
+            elif line.startswith("- "):
+                node.facts.append(Fact(node, i, line, path))
 
     def problem(self, level, where, line_no, msg):
         self.problems.append((level, where, line_no, msg))
@@ -435,7 +469,8 @@ class Store:
     # ---------- checks ----------
     def check(self, mirrored=True):
         """The rules in SPEC.md, "Rules a valid store follows". Musts are errors, shoulds are warnings."""
-        rel_path = lambda p: os.path.relpath(p, self.root)
+        rel_paths = {}
+        rel_path = lambda p: rel_paths.setdefault(p, os.path.relpath(p, self.root))
         forward = defaultdict(list)   # (src, dst) -> facts with ->
         backward = defaultdict(list)  # (src, dst) -> facts with <-
         both_ways = defaultdict(list)  # (this, other) -> facts with <->
@@ -583,11 +618,8 @@ class Store:
         A folder that still has an `index.md` from before 0.7 keeps using it.
         Returns the file changed and the line added."""
         folder, name = node.id.split("/", 1)
-        title = node.title or node.id
         others = node.other_names()
-        line = "- [[%s]] %s%s" % (node.id, title, "".join(" = " + n for n in others))
-        if node.summary:
-            line += ": " + node.summary[0]
+        line = index_line(node)
         readme = os.path.join(self.root, "README.md")
         folder_path = os.path.join(self.root, folder)
         old = os.path.exists(os.path.join(folder_path, "index.md")) and \
@@ -616,8 +648,521 @@ class Store:
         insert_sorted(target, line, node.id, INDEX_RE)
         return target, line
 
+    # ---------- reading by question ----------
+    def lookup(self, ref):
+        """The key for a key, a link or a name. Follows a merged entity to the one that holds its facts."""
+        ref = nfc(ref.strip())
+        if ref.startswith("[[") and ref.endswith("]]"):
+            ref = ref[2:-2]
+        seen = set()
+        while ref in self.nodes and self.nodes[ref].merged_into() and ref not in seen:
+            seen.add(ref)
+            ref = self.nodes[ref].merged_into()
+        if ref in self.nodes:
+            return ref
+        want = ref.casefold()
+        tails = sorted(k for k in self.nodes if "/" not in ref and k.split("/", 1)[1] == ref
+                       and not self.nodes[k].merged_into())
+        if len(tails) == 1:
+            return tails[0]
+        found = sorted(n.id for n in self.nodes.values() if not n.merged_into()
+                       and want in [x.casefold() for x in [n.title or ""] + n.other_names()])
+        if len(found) == 1:
+            return found[0]
+        if found:
+            raise Refused("'%s' could be any of: %s" % (ref, ", ".join(found)))
+        raise Refused("no entity '%s'; look in the index, including alternative names" % ref)
+
+    def bounds(self, f):
+        """When a fact was true, as far as its dates say: (earliest start, latest start, earliest end, latest end).
+
+        A year or a month in a date is the whole of it. A fact that is not struck out is true today; a struck-out
+        one ended before today. Without dates, the store does not say when either began or ended."""
+        d, today = f.details, self.today
+        if d.get("on"):                                     # an occurrence on one day, month or year
+            return first_day(d["on"]), first_day(d["on"]), last_day(d["on"]), last_day(d["on"])
+        if not d.get("range") or d["range"] == "/":
+            return (DAWN, today, today, NEVER) if f.current else (DAWN, day_before(today), DAWN, day_before(today))
+        start = first_day(d["from"]) if d.get("from") else None
+        if d.get("until"):
+            e1 = e2 = last_day(d["until"])
+        elif d.get("open"):                                 # no end planned
+            e1 = e2 = NEVER
+        elif f.current:                                     # ends on a day not yet known
+            e1, e2 = max(today, start or today), NEVER
+        else:                                               # ended on a day not known
+            e1, e2 = start or DAWN, day_before(today)
+        if start:
+            return start, start, e1, e2
+        return DAWN, (min(e2, today) if f.current else e2), e1, e2
+
+    def status(self, f, a, b, mode="overlap"):
+        """Whether a fact matches the period from day a to day b: 2 certainly, 1 possibly, 0 not.
+
+        overlap     true on some day of the period
+        throughout  true on every day of the period
+        started     began in the period; needs a recorded start
+        ended       ended, or is planned to end, in the period; needs a recorded or bounded end"""
+        if f.wrong:
+            return 0
+        if mode in ("started", "ended") and not (f.details.get("range") or f.details.get("on")):
+            return 0
+        s1, s2, e1, e2 = self.bounds(f)
+        if mode == "overlap":
+            yes, no = s2 <= b and e1 >= a, s1 > b or e2 < a
+        elif mode == "throughout":
+            yes, no = s2 <= a and e1 >= b, s1 > a or e2 < b
+        elif mode == "started":
+            yes, no = a <= s1 and s2 <= b, s1 == DAWN or s2 < a or s1 > b
+        else:
+            yes, no = a <= e1 and e2 <= b, e2 == NEVER or e2 < a or e1 > b
+        return 0 if no else 2 if yes else 1
+
+    def holds(self, f, day):
+        """Whether a fact was certainly true on `day` (YYYY-MM-DD)."""
+        return self.status(f, day, day) == 2
+
+    def _rank(self, f, when):
+        """How a fact counts for a query: a dated occurrence counts when no period was asked for."""
+        a, b, mode, asked = when
+        if not asked and f.details.get("on") and not f.wrong:
+            return 2
+        return self.status(f, a, b, mode)
+
+    def _prop_rank(self, key, spec, when):
+        """The best rank of an entity's property, 'key' or 'key=value', in the period."""
+        k, _, v = spec.partition("=")
+        node = self.nodes.get(key)
+        return max([self._rank(f, when) for f in node.facts if f.kind == "prop" and f.key == k
+                    and (not v or f.value.casefold() == v.strip().casefold())] if node else [], default=0)
+
+    def query(self, name=None, folder=None, prop=None, rel=None, to=None, frm=None, on=None,
+              transitive=False, depth=None, within=None, to_prop=None, from_prop=None,
+              count_in=None, count_out=None, min_count=None, sort=None, top=None, during=None, mode="overlap"):
+        """Entities that match every filter. Returns [(node, [lines that matched])].
+
+        name        text in the name, an alternative name or the key
+        folder      the type folder
+        prop        'key' or 'key=value': a property that held on the day
+        rel         a relationship name; with `to`, entities that have it towards any of those entities;
+                    with `frm`, entities that any of those entities has it towards
+        to, frm     keys or names, one or several separated by commas
+        transitive  follow `rel` through any number of steps from `to` or `frm`, not just one
+        depth       at most this many steps (implies transitive)
+        within      only these entities: keys or names, separated by commas
+        to_prop     keep entities that have `rel` towards an entity with this property ('key' or 'key=value')
+        from_prop   keep entities that an entity with this property has `rel` towards
+        count_in    count the relationships with this name that point at each entity (count_out: that start from it)
+        min_count, sort ('count'), top   keep entities with at least this count; order by count, then key; keep the first few
+                    The counts are in self.counts, by key, after the query.
+        during      a period in the spec's notation: '2024', '2024-03', '2024-01-01/2024-12-31', '2025-03/..';
+                    default today. Dated occurrences count when no period is given.
+        on          the same as `during` with one day, month or year
+        mode        'overlap' (true at some time in the period), 'throughout', 'started' or 'ended'
+                    Entities that only possibly match, because a date is not known, are in self.possible
+                    as [(node, [lines])] after the query; counts include only certain matches."""
+        if on and during:
+            raise Refused("give --during or --on, not both")
+        if mode not in ("overlap", "throughout", "started", "ended"):
+            raise Refused("unknown mode '%s'" % mode)
+        text = during or on
+        if mode in ("started", "ended") and not text:
+            raise Refused("--started and --ended need --during or --on")
+        a, b = period(text) if text else (self.today, self.today)
+        when = (a, b, mode, bool(text))
+        group = lambda text: {self.lookup(x) for x in text.split(",") if x.strip()} if text else None  # noqa: E731
+        to, frm, within = group(to), group(frm), group(within)
+        if depth is not None:
+            if depth < 1:
+                raise Refused("--depth is at least 1")
+            transitive = True
+        if transitive and not (rel and bool(to) != bool(frm)):
+            raise Refused("--transitive follows one relationship from --to or from --from: give --rel and one of them")
+        if transitive and (to_prop or from_prop):
+            raise Refused("--to-prop and --from-prop look at one step; they do not go with --transitive")
+        if (to_prop or from_prop) and not rel:
+            raise Refused("--to-prop and --from-prop need --rel")
+        if count_in and count_out:
+            raise Refused("count one direction: --count-in or --count-out")
+        counting = count_in or count_out
+        if (min_count is not None or sort or top is not None) and not counting:
+            raise Refused("--min-count, --sort and --top work on a count: give --count-in or --count-out")
+        if sort not in (None, "count"):
+            raise Refused("--sort can only be 'count'")
+        by_src, by_dst = defaultdict(list), defaultdict(list)   # entity -> (rel, other end, fact)
+        if rel or to or frm:
+            for s, r, d, f in self.edges(include_ended=True):
+                if not rel or r == rel:
+                    by_src[s].append((r, d, f))
+                    by_dst[d].append((r, s, f))
+        counts = Counter()
+        if counting:
+            for s, r, d, f in self.edges(include_ended=True):
+                if r == (count_in or count_out) and self._rank(f, when) == 2:
+                    counts[d if count_in else s] += 1
+        reached = {}                  # entity -> (rank, the line through which the search found it)
+        if transitive:                # every step must hold in the period; a possible step makes the rest possible
+            steps = by_dst if to else by_src
+            for least in (2, 1):
+                seen, frontier = set(to or frm), set(to or frm)
+                for _ in range(depth or len(self.nodes)):
+                    nxt = set()
+                    for n in sorted(frontier):
+                        for r, other, f in steps.get(n, []):
+                            if other not in seen and self._rank(f, when) >= least:
+                                seen.add(other)
+                                nxt.add(other)
+                                reached.setdefault(other, (least, f))
+                    frontier = nxt
+                    if not frontier:
+                        break
+        out, possible = [], []
+        for node in sorted(self.nodes.values(), key=lambda n: n.id):
+            if node.merged_into() or (within is not None and node.id not in within):
+                continue
+            if folder and node.type_folder != nfc(folder).rstrip("/"):
+                continue
+            if counting and counts[node.id] < (min_count or 0):
+                continue
+            why, rank = [], 2
+            if name:
+                names = [node.id, node.title or ""] + node.other_names()
+                if not any(nfc(name).casefold() in x.casefold() for x in names):
+                    continue
+            if prop:
+                k, _, v = prop.partition("=")
+                hit = [(self._rank(f, when), f) for f in node.facts if f.kind == "prop" and f.key == k
+                       and (not v or f.value.casefold() == v.strip().casefold())]
+                hit = [(r, f) for r, f in hit if r]
+                if not hit:
+                    continue
+                rank = min(rank, max(r for r, f in hit))
+                why += [f.text for r, f in hit]
+            if transitive:
+                if node.id not in reached:
+                    continue
+                rank = min(rank, reached[node.id][0])
+                why.append(reached[node.id][1].text)
+            elif rel or to or frm:
+                if to or to_prop or not (frm or from_prop):   # it has the relationship, towards one of `to` if given
+                    hit = [(min(self._rank(f, when), self._prop_rank(d, to_prop, when) if to_prop else 2), f)
+                           for r, d, f in by_src.get(node.id, []) if not to or d in to]
+                    rank, why = self._keep(hit, rank, why)
+                    if not rank:
+                        continue
+                if frm:             # one of `frm` has the relationship towards it
+                    hit = [(self._rank(f, when), f) for src in sorted(frm) for r, d, f in by_src.get(src, [])
+                           if d == node.id]
+                    rank, why = self._keep(hit, rank, why)
+                    if not rank:
+                        continue
+                if from_prop:       # an entity with the property has the relationship towards it
+                    hit = [(min(self._rank(f, when), self._prop_rank(s, from_prop, when)), f)
+                           for r, s, f in by_dst.get(node.id, [])]
+                    rank, why = self._keep(hit, rank, why)
+                    if not rank:
+                        continue
+            (out if rank == 2 else possible).append((node, why))
+        if sort:
+            out.sort(key=lambda item: (-counts[item[0].id], item[0].id))
+        if top is not None:
+            out = out[:top]
+        self.counts, self.possible = counts, possible
+        return out
+
+    @staticmethod
+    def _keep(hit, rank, why):
+        """Fold one filter's (rank, fact) hits into the entity's rank and its matching lines."""
+        hit = [(r, f) for r, f in hit if r]
+        if not hit:
+            return 0, why
+        return min(rank, max(r for r, f in hit)), why + [f.text for r, f in hit]
+
+    # ---------- changing ----------
+    def node(self, ref):
+        return self.nodes[self.lookup(ref)]
+
+    def declared_props(self, folder):
+        """Property names a README lists for a type, as in 'Properties: `role`, `level` (junior, senior)'."""
+        desc = self.types.get(folder, "")
+        m = re.search(r"Properties:\s*(.*)", desc)
+        return set(re.findall(r"`([^`]+)`", re.sub(r"\([^)]*\)", "", m.group(1)))) if m else set()
+
+    def add_entity(self, folder, name, summary, akas=(), props=(), key=None, force=False):
+        """Create an entity file and its index entry. Returns the key and a list of (file, line) written."""
+        folder, name, summary = nfc(folder).rstrip("/"), nfc(name.strip()), summary.strip()
+        if self.types and folder not in self.types:
+            raise Refused("'%s/' is not a type in README.md; declare it first. Types: %s"
+                          % (folder, ", ".join(sorted(self.types))))
+        if not name or not summary:
+            raise Refused("an entity needs a name and a one-line summary")
+        for text in [name] + list(akas):
+            if ": " in text or " = " in text:
+                raise Refused("a name cannot contain ': ' or ' = ': '%s'" % text)
+        if "\n" in summary:
+            raise Refused("the summary is one line")
+        for n in self.nodes.values():
+            same = [x for x in [n.title or ""] + n.other_names() if x.casefold() in [name.casefold()] + [a.casefold() for a in akas]]
+            if same and not force:
+                raise Refused("[[%s]] already has the name '%s'; use it, or pass --force to add a separate entity"
+                              % (n.id, same[0]))
+        key = nfc(key) if key else "%s/%s" % (folder, make_key(name))
+        if not key.startswith(folder + "/") or key.count("/") != 1 or "." in key or key.split("/")[1].startswith("_"):
+            raise Refused("'%s' is not a key under %s/" % (key, folder))
+        if key.casefold() in [k.casefold() for k in list(self.nodes) + list(self.files)]:
+            raise Refused("key %s is taken; pass --key with a distinguishing word, such as %s-2"
+                          % (key, key))
+        known = self.declared_props(folder)
+        lines = ["# " + name, summary, ""]
+        warnings = []
+        lines += ["- aka = " + a for a in akas]
+        for p in props:
+            k, sep, v = p.partition("=")
+            if not sep or not k.strip() or not v.strip() or " " in k.strip():
+                raise Refused("a property is key=value, with no spaces in the key: '%s'" % p)
+            if known and k.strip() not in known:
+                warnings.append("property '%s' is not listed for %s/ in README.md" % (k.strip(), folder))
+            lines.append("- %s: %s" % (k.strip(), v.strip()))
+        path = os.path.join(self.root, key + ".md")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        write_text(path, "\n".join(lines).rstrip("\n") + "\n")
+        self.files[key] = path
+        self._load_node(key, path)
+        index_file, line = self._add_to_index(self.nodes[key])
+        return key, [(os.path.relpath(path, self.root), "# " + name), (os.path.relpath(index_file, self.root), line)], warnings
+
+    def add_link(self, src, rel, dst, details, mirrored=True):
+        """Write a relationship at both ends. `details` is a dict from make_details."""
+        a, b = self.lookup(src), self.lookup(dst)
+        if a == b:
+            raise Refused("an entity cannot link to itself")
+        if self.rels and rel not in self.rels:
+            raise Refused("'%s' is not a relationship in README.md. Declared: %s" % (rel, ", ".join(sorted(self.rels))))
+        fa, fb = a.split("/")[0], b.split("/")[0]
+        if rel in self.rel_ends:
+            srcs, dsts = self.rel_ends[rel]
+            forward = fa in srcs and fb in dsts
+            if rel in self.symmetric:
+                forward = forward or (fa in dsts and fb in srcs)
+            if not forward:
+                hint = ""
+                if fb in srcs and fa in dsts:
+                    hint = "; the other way round fits: add link %s %s %s" % (b, rel, a)
+                raise Refused("'%s' joins %s to %s, not %s to %s%s" % (
+                    rel, " or ".join(sorted(srcs)), " or ".join(sorted(dsts)), fa, fb, hint))
+        if "!" in details:
+            raise Refused("a new fact cannot be marked !; that marks a fact that was never true")
+        arrow = "<->" if rel in self.symmetric else "->"
+        text = edge_line(rel, arrow, b, False, details)
+        for f in self.nodes[a].facts:
+            if f.kind == "edge" and f.rel == rel and f.target == b and f.arrow in ("->", "<->") \
+                    and not f.ended and render_details(f.details) == render_details(details):
+                raise Refused("already recorded: %s (%s line %d)" % (f.text, os.path.relpath(f.path, self.root), f.line_no))
+        edits = [(self.nodes[a].path, text)]
+        if mirrored:
+            edits.append((self.nodes[b].path, edge_line(rel, MIRROR_ARROW[arrow], a, False, details)))
+        for path, line in edits:
+            append_fact(path, line)
+        return [(os.path.relpath(p, self.root), l) for p, l in edits]
+
+    def _find_edge(self, src, rel, dst, need_open, mirrored):
+        a, b = self.lookup(src), self.lookup(dst)
+        pairs = [(a, b), (b, a)] if rel in self.symmetric else [(a, b)]
+        for x, y in pairs:
+            found = [f for f in self.nodes[x].facts if f.kind == "edge" and f.rel == rel and f.target == y
+                     and f.arrow in ("->", "<->") and not f.wrong and (f.current or not need_open)]
+            if len(found) > 1:
+                raise Refused("more than one line matches; give --from to pick one:\n  " + "\n  ".join(f.text for f in found))
+            if found:
+                f = found[0]
+                mirror = [g for g in self.nodes[y].facts if g.kind == "edge" and g.rel == rel and g.target == x
+                          and g.arrow == MIRROR_ARROW[f.arrow] and g.mirror_key() == f.mirror_key()]
+                if mirrored and not mirror:
+                    raise Refused("the other end of '%s' is missing or differs; run 'fix' or 'check' first" % f.text)
+                return f, (mirror[0] if mirror else None)
+        raise Refused("no %s relationship %s %s %s" % ("current" if need_open else "such", a, rel, b))
+
+    def end_link(self, src, rel, dst, until=None, mirrored=True):
+        """Strike out a relationship at both ends and record its last day, or leave the end empty if unknown."""
+        f, g = self._find_edge(src, rel, dst, True, mirrored)
+        d = dict(f.details)
+        if f.details.get("on"):
+            raise Refused("a single-date fact is a record of what happened; it is not ended")
+        d["range"] = ended_range(f.details, until)
+        return self._rewrite_edge(f, g, True, d)
+
+    def correct_link(self, src, rel, dst, reason, mirrored=True):
+        """Mark a relationship as never true at both ends: struck out, dates kept, '! reason' added."""
+        f, g = self._find_edge(src, rel, dst, False, mirrored)
+        if not reason.strip():
+            raise Refused("say why it was wrong")
+        d = dict(f.details)
+        d["!"] = reason.strip()
+        return self._rewrite_edge(f, g, True, d)
+
+    def _rewrite_edge(self, f, g, ended, details):
+        edits = [(f.path, f.line_no, edge_line(f.rel, f.arrow, f.target, ended, details))]
+        if g is not None:
+            edits.append((g.path, g.line_no, edge_line(g.rel, g.arrow, g.target, ended, details)))
+        for path, n, line in edits:
+            replace_line(path, n, line)
+        return [(os.path.relpath(p, self.root), l) for p, _, l in edits]
+
+    def set_prop(self, key, prop, value, start=None, old=None, add=False):
+        """Give a property a new value. The current value is struck out and ends the day before `start`."""
+        node = self.node(key)
+        value = value.strip()
+        if not value or " " in prop:
+            raise Refused("a property has a name without spaces and a value")
+        if start and not valid_date(start):
+            raise Refused("'%s' is not a date like 2024-06-30" % start)
+        cur = [f for f in node.facts if f.kind == "prop" and f.key == prop and f.current and not f.wrong]
+        if any(f.value == value for f in cur):
+            raise Refused("%s already has %s: %s" % (node.id, prop, value))
+        known = self.declared_props(node.type_folder)
+        note = ["property '%s' is not listed for %s/ in README.md" % (prop, node.type_folder)] \
+            if known and prop not in known else []
+        written = []
+        if cur and not add:
+            pick = [f for f in cur if f.value == old] if old else cur
+            if len(pick) != 1:
+                raise Refused("%s has %d current values for %s; say which to end with --old VALUE, or use --add:\n  %s"
+                              % (node.id, len(cur), prop, "\n  ".join(f.text for f in cur)))
+            f = pick[0]
+            if f.details.get("on"):
+                raise Refused("that value is a dated record; use --add to keep it and add another")
+            until = day_before(start) if start else None
+            d = dict(f.details)
+            rng = ended_range(f.details, until)
+            if rng == "/":
+                d.pop("range", None)
+            else:
+                d["range"] = rng
+            replace_line(f.path, f.line_no, prop_line(prop, f.value, True, d))
+            written.append((os.path.relpath(f.path, self.root), prop_line(prop, f.value, True, d)))
+        d = {"range": start + "/.."} if start else {}
+        line = prop_line(prop, value, False, d)
+        append_fact(node.path, line)
+        written.append((os.path.relpath(node.path, self.root), line))
+        return written, note
+
+    def rename(self, key, new_name):
+        """Change the name line, keep the old name as an alternative name and update the index entry."""
+        node = self.node(key)
+        new_name = nfc(new_name.strip())
+        old = node.title
+        if ": " in new_name or " = " in new_name:
+            raise Refused("a name cannot contain ': ' or ' = '")
+        if new_name == old:
+            raise Refused("that is already its name")
+        for n in self.nodes.values():
+            if n.id != node.id and new_name.casefold() in [x.casefold() for x in [n.title or ""] + n.other_names()]:
+                raise Refused("[[%s]] already has the name '%s'" % (n.id, new_name))
+        with open(node.path, encoding="utf-8") as fh:
+            lines = fh.read().split("\n")
+        at = next(i for i, l in enumerate(lines) if l.startswith("# "))
+        lines[at] = "# " + new_name
+        write_text(node.path, "\n".join(lines))
+        written = [(os.path.relpath(node.path, self.root), "# " + new_name)]
+        if old and old.casefold() not in [x.casefold() for x in node.other_names()]:
+            line = "- aka = " + old
+            append_fact(node.path, line)
+            written.append((os.path.relpath(node.path, self.root), line))
+        fresh = Store(self.root, self.today)
+        n = fresh.nodes[node.id]
+        if node.id in self.index:
+            where, line_no, _ = self.index[node.id]
+            line = index_line(n)
+            replace_line(os.path.join(self.root, where), line_no, line)
+            written.append((where, line))
+        return written
+
 
 MIRROR_ARROW = {"->": "<-", "<-": "->", "<->": "<->"}
+
+
+class Refused(Exception):
+    """A change the tool will not make, with the reason."""
+
+
+def index_line(node):
+    """The index entry for an entity: link, name, alternative names, summary."""
+    line = "- [[%s]] %s%s" % (node.id, node.title or node.id, "".join(" = " + n for n in node.other_names()))
+    return line + (": " + node.summary[0] if node.summary else "")
+
+
+def make_key(name):
+    """The file name for a name, by the rule in the README template: lowercase; spaces, _, . and
+    / \\ : * ? " < > | become -; other punctuation goes; accents and scripts stay."""
+    out = []
+    for ch in nfc(name).lower():
+        if ch == "-" or ch in " _./\\:*?\"<>|":
+            out.append("-")
+        elif unicodedata.category(ch)[0] not in "PS":
+            out.append(ch)
+    return nfc(re.sub(r"-+", "-", "".join(out)).strip("-"))
+
+
+def day_before(text):
+    return (datetime.date.fromisoformat(first_day(text)) - datetime.timedelta(days=1)).isoformat()
+
+
+def ended_range(details, until):
+    """The range for a fact that ends: its start, then the last day it was true ('' if unknown)."""
+    start = details.get("from") if details.get("range") else None
+    if until:
+        if not valid_date(until):
+            raise Refused("'%s' is not a date like 2024-06-30" % until)
+        if start and first_day(start) > last_day(until):
+            raise Refused("it would end (%s) before it starts (%s)" % (until, start))
+    return "%s/%s" % (start or "", until or "")
+
+
+def make_details(start=None, until=None, text=None):
+    """Details for a new fact from --from, --until and --details 'role: reviewer, met at university'."""
+    d, bad = parse_details(text, lenient=True) if text else ({}, [])
+    if bad:
+        raise Refused("'%s' is not a date like 2024-06-30" % bad[0])
+    if start or until:
+        if d.get("range"):
+            raise Refused("give dates with --from and --until, or inside --details, not both")
+        for x in (start, until):
+            if x and not valid_date(x):
+                raise Refused("'%s' is not a date like 2024-06-30" % x)
+        if start and until and first_day(start) > last_day(until):
+            raise Refused("it would end (%s) before it starts (%s)" % (until, start))
+        d["range"] = "%s/%s" % (start or "", until or "..")
+    return d
+
+
+def edge_line(rel, arrow, target, ended, details):
+    body = "%s %s [[%s]]" % (rel, arrow, target)
+    return "- " + ("~~%s~~" % body if ended else body) + _tail(details)
+
+
+def prop_line(key, value, ended, details):
+    body = "%s: %s" % (key, value)
+    return "- " + ("~~%s~~" % body if ended else body) + _tail(details)
+
+
+def _tail(details):
+    text = render_details(details)
+    return " (%s)" % text if text else ""
+
+
+def write_text(path, text):
+    """Write a file whole or not at all."""
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        fh.write(text)
+    os.replace(tmp, path)
+
+
+def replace_line(path, line_no, text):
+    with open(path, encoding="utf-8") as fh:
+        lines = fh.read().split("\n")
+    lines[line_no - 1] = text
+    write_text(path, "\n".join(lines))
 
 
 def mirror_line(f, this_id):
@@ -689,7 +1234,135 @@ def insert_sorted(path, line, key, pattern, sub=None):
         fh.write("\n".join(lines) + "\n")
 
 
+def run_change(argv):
+    """add, edit and query. After a change the store is checked again and any errors are printed."""
+    import argparse
+    p = argparse.ArgumentParser(prog="graphmd.py", description="graphmd: add, edit and query a store")
+    p.add_argument("--write-once", action="store_true")
+    p.add_argument("--today")
+    p.add_argument("--no-check", action="store_true", default=False)
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    def command(parent, name, *args, **opts):
+        c = parent.add_parser(name, **opts)
+        c.add_argument("--write-once", action="store_true", default=argparse.SUPPRESS)
+        c.add_argument("--today", default=argparse.SUPPRESS)
+        c.add_argument("--no-check", action="store_true", default=argparse.SUPPRESS,
+                       help="skip the check of the whole store after the change")
+        c.add_argument("store")
+        for a in args:
+            c.add_argument(a)
+        return c
+
+    add = sub.add_parser("add").add_subparsers(dest="what", required=True)
+    c = command(add, "entity", "folder", "name")
+    c.add_argument("--summary", required=True)
+    c.add_argument("--aka", action="append", default=[])
+    c.add_argument("--prop", action="append", default=[], help="key=value")
+    c.add_argument("--key", help="use this key when the derived one is taken")
+    c.add_argument("--force", action="store_true", help="add even if the name is already used")
+    c = command(add, "link", "src", "rel", "dst")
+    c.add_argument("--from", dest="start")
+    c.add_argument("--until")
+    c.add_argument("--details", help="'role: reviewer, met at university'")
+
+    edit = sub.add_parser("edit").add_subparsers(dest="what", required=True)
+    c = command(edit, "end", "src", "rel", "dst")
+    c.add_argument("--until", help="last day it was true; leave out if unknown")
+    c = command(edit, "correct", "src", "rel", "dst")
+    c.add_argument("--reason", required=True)
+    c = command(edit, "set", "key", "prop", "value")
+    c.add_argument("--from", dest="start", help="first day of the new value")
+    c.add_argument("--old", help="which current value to end, if there are several")
+    c.add_argument("--add", action="store_true", help="keep the current value and add another")
+    command(edit, "rename", "key", "name")
+
+    c = command(sub, "query")
+    c.add_argument("--name")
+    c.add_argument("--type")
+    c.add_argument("--prop", help="key or key=value")
+    c.add_argument("--rel")
+    c.add_argument("--to", help="entities with --rel towards this entity (several: separate with commas)")
+    c.add_argument("--from", dest="frm", help="entities that this entity has --rel towards (several: separate with commas)")
+    c.add_argument("--transitive", action="store_true",
+                   help="follow --rel through any number of steps, not just one, from --to or --from")
+    c.add_argument("--depth", type=int, help="at most this many steps (implies --transitive)")
+    c.add_argument("--within", help="only these entities, separated by commas; '-' reads keys from standard input")
+    c.add_argument("--to-prop", help="with --rel: keep entities whose relationship points at an entity with this property")
+    c.add_argument("--from-prop", help="with --rel: keep entities that an entity with this property has the relationship towards")
+    c.add_argument("--count-in", help="count the relationships with this name that point at each entity")
+    c.add_argument("--count-out", help="count the relationships with this name that start from each entity")
+    c.add_argument("--min-count", type=int, help="with a count: keep entities with at least this many")
+    c.add_argument("--sort", choices=["count"], help="with a count: most first, ties by key")
+    c.add_argument("--top", type=int, help="with a count: keep the first few after sorting")
+    c.add_argument("--during", help="a period in the spec's notation: 2024, 2024-03, 2024-01-01/2024-12-31, 2025-03/..")
+    c.add_argument("--on", help="a day, month or year instead of today: the same as --during with one date")
+    m = c.add_mutually_exclusive_group()
+    m.add_argument("--throughout", dest="mode", action="store_const", const="throughout",
+                   help="true on every day of the period, not just some")
+    m.add_argument("--started", dest="mode", action="store_const", const="started", help="began in the period")
+    m.add_argument("--ended", dest="mode", action="store_const", const="ended", help="ended in the period")
+    c.add_argument("--why", action="store_true", help="print the lines that matched")
+    a = p.parse_args(argv[1:])
+    mirrored = not a.write_once
+    try:
+        store = Store(a.store, a.today)
+        if a.cmd == "query":
+            within = a.within
+            if within == "-":   # keys from another query's output: the first word of each line that is not indented
+                within = ",".join(l.split()[0] for l in sys.stdin if l.strip() and not l.startswith(" "))
+                if not within:
+                    return 1
+            hits = store.query(a.name, a.type, a.prop, a.rel, a.to, a.frm, a.on, a.transitive, a.depth, within,
+                               a.to_prop, a.from_prop, a.count_in, a.count_out, a.min_count, a.sort, a.top,
+                               during=a.during, mode=a.mode or "overlap")
+            counted = a.count_in or a.count_out
+            for node, why in hits:
+                print("%s  %s%s%s" % (node.id, "count=%d  " % store.counts[node.id] if counted else "", node.title,
+                                       ": " + node.summary[0] if node.summary else ""))
+                if a.why:
+                    for line in why:
+                        print("    " + line)
+            if store.possible:    # on stderr, so that a pipe into --within - takes only the certain matches
+                print("possibly, because a date is not known:", file=sys.stderr)
+                for node, why in store.possible:
+                    print("  %s  %s" % (node.id, node.title), file=sys.stderr)
+                    if a.why:
+                        for line in why:
+                            print("      " + line, file=sys.stderr)
+            print("%d found%s" % (len(hits), ", %d possibly" % len(store.possible) if store.possible else ""),
+                  file=sys.stderr)
+            return 0 if hits else 1
+        warnings = []
+        if a.cmd == "add" and a.what == "entity":
+            key, written, warnings = store.add_entity(a.folder, a.name, a.summary, a.aka, a.prop, a.key, a.force)
+            print("added %s" % key)
+        elif a.cmd == "add":
+            written = store.add_link(a.src, a.rel, a.dst, make_details(a.start, a.until, a.details), mirrored)
+        elif a.what == "end":
+            written = store.end_link(a.src, a.rel, a.dst, a.until, mirrored)
+        elif a.what == "correct":
+            written = store.correct_link(a.src, a.rel, a.dst, a.reason, mirrored)
+        elif a.what == "set":
+            written, warnings = store.set_prop(a.key, a.prop, a.value, a.start, a.old, a.add)
+        else:
+            written = store.rename(a.key, a.name)
+    except Refused as why:
+        print("refused: %s" % why, file=sys.stderr)
+        return 1
+    for where, line in written:
+        print("wrote  %s: %s" % (where, line))
+    for w in warnings:
+        print("warning  " + w)
+    errors = [] if a.no_check else [x for x in Store(a.store, a.today).check(mirrored) if x[0] == "error"]
+    for level, where, line_no, msg in errors:
+        print("error  %s%s  %s" % (where, ":%d" % line_no if line_no else "", msg))
+    return 1 if errors else 0
+
+
 def main(argv):
+    if len(argv) > 1 and argv[1] in ("add", "edit", "query"):
+        return run_change(argv)
     mirrored = "--write-once" not in argv
     today = next((a.split("=", 1)[1] for a in argv if a.startswith("--today=")), None)
     argv = [a for a in argv if not a.startswith("--")]
@@ -722,9 +1395,10 @@ def main(argv):
             print("  %-14s %d" % (rel, n))
         return 0
     if cmd == "show":
-        node = store.nodes.get(nfc(argv[3]))
-        if not node:
-            print("no such entity: %s" % argv[3])
+        try:
+            node = store.nodes[store.lookup(argv[3])]
+        except Refused as why:
+            print("no such entity: %s" % why)
             return 1
         print("# %s  (%s)" % (node.title, node.id))
         for r, d, f in store.out(node.id, current=False):

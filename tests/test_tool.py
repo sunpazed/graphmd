@@ -4,6 +4,8 @@
   python3 tests/test_tool.py
 """
 
+import contextlib
+import io
 import os
 import re
 import shutil
@@ -17,6 +19,11 @@ sys.path.insert(0, os.path.join(HERE, "..", "tools"))
 import graphmd  # noqa: E402
 import build  # noqa: E402
 from build import write_gm  # noqa: E402
+from world import E as world_E_list, N  # noqa: E402
+
+
+def world_E():
+    return world_E_list
 
 
 def edges(root):
@@ -370,6 +377,57 @@ def main():
         assert [p[0] for p in probs] == ["note"] and "alternative name 'sam'" in probs[0][3], probs
         print("ok  quoted detail values with commas and !, and a shared alternative name reported as a note")
 
+        # 19. query --during: a period in the spec's notation, four modes, and matches that are only possible.
+        root12 = os.path.join(tmp, "during")
+        shutil.copytree(os.path.join(HERE, "..", "examples", "company-memory"), root12)
+        st = lambda: graphmd.Store(root12, today="2026-12-22")  # noqa: E731
+        q = lambda **kw: [n.id for n, _ in st().query(**kw)]   # noqa: E731
+        payments, platform = dict(rel="member_of", to="teams/payments"), dict(rel="member_of", to="teams/platform")
+        assert q(during="2024", **payments) == ["people/alice-chen", "people/sam-patel"]
+        assert q(during="2024", mode="throughout", **payments) == ["people/alice-chen"]
+        assert q(rel="member_of", during="2024", mode="ended") == ["people/sam-patel"]
+        assert q(rel="member_of", during="2024", mode="started") == ["people/sam-patel"]
+        assert q(rel="member_of", during="2027-01", mode="started") == ["people/alice-chen"]
+        assert q(on="2024-03", **platform) == ["people/tomás-herrera"]             # a month is the whole month
+        assert q(on="2024-09", **payments) == ["people/alice-chen", "people/sam-patel"]  # Sam left on its last day
+        assert q(during="2027-02/..", **platform) == ["people/alice-chen", "people/sam-patel", "people/tomás-herrera"]
+        assert q(during="/2018-12-31", **payments) == ["people/tomás-herrera"]   # true on his last day there
+        store = st()   # his start there is not known, so earlier in 2018 he only possibly was a member
+        assert store.query(during="2018-06", **payments) == [] and [n.id for n, _ in store.possible] == ["people/tomás-herrera"]
+        assert q(rel="reports_to", to="people/alice-chen", during="2025") == []   # marked ! as never true
+        for bad, kw in [("2024-13", {}), ("2025/2024", {}), ("2024", {"mode": "started", "on": "2024"})]:
+            try:
+                st().query(during=bad, **kw) if "on" not in kw else st().query(**dict(kw, during="2024"))
+                raise AssertionError("should refuse %s %s" % (bad, kw))
+            except graphmd.Refused:
+                pass
+        try:
+            st().query(rel="member_of", mode="ended")
+            raise AssertionError("--ended needs a period")
+        except graphmd.Refused:
+            pass
+        # Tomás leaves Platform on a day the store does not know: struck out, with an unknown end.
+        for f in ("people/tomás-herrera.md", "teams/platform.member_of.md"):
+            edit(os.path.join(root12, f), lambda t: re.sub(r"- (member_of (?:->|<-) \[\[(?:teams/platform|people/tomás-herrera)\]\]) \(2019/\.\.\)",
+                                                          r"- ~~\1~~ (2019/)", t))
+        assert not errors(root12), errors(root12)
+        store = st()
+        assert [n.id for n, _ in store.query(**platform)] == ["people/sam-patel"] and store.possible == []  # ended before today
+        assert [n.id for n, _ in store.query(during="2023", **platform)] == [] and \
+            [n.id for n, _ in store.possible] == ["people/tomás-herrera"]
+        assert [n.id for n, _ in store.query(during="2018", **platform)] == [] and store.possible == []    # before it began
+        assert q(rel="member_of", during="2025", mode="ended") == [] and \
+            [n.id for n, _ in (lambda s: (s.query(rel="member_of", during="2025", mode="ended"), s.possible)[1])(st())] == \
+            ["people/tomás-herrera"]
+        # On the command line, possible matches go to stderr, so a pipe takes only the certain ones.
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = graphmd.main(["graphmd.py", "query", root12, "--rel", "member_of", "--to", "teams/platform",
+                                 "--during", "2023", "--today", "2026-12-22"])
+        assert code == 1 and out.getvalue() == "" and "possibly" in err.getvalue() and "people/tomás-herrera" in err.getvalue() \
+            and "0 found, 1 possibly" in err.getvalue(), (out.getvalue(), err.getvalue())
+        print("ok  query --during: periods, four modes, a planned move, never-true facts, and possible matches on stderr")
+
         # 13. The seed is the template in SPEC.md, word for word.
         with open(os.path.join(HERE, "..", "SPEC.md"), encoding="utf-8") as fh:
             spec = fh.read()
@@ -379,6 +437,127 @@ def main():
             open(os.path.join(HERE, "..", "seed", "README.md"), encoding="utf-8").read() == template, \
             "seed/README.md must be the template in SPEC.md"
         print("ok  seed/README.md matches the template in SPEC.md")
+
+        # 14. add, edit and query keep a store valid, in a small store and in one with a split index.
+        for label, parts in (("README index", False), ("split index", True)):
+            build.SPLIT_INDEX, build.SPLIT_AT = (True, 10) if parts else (False, build.SPLIT_AT)
+            root11 = os.path.join(tmp, "change-" + label.split()[0])
+            write_gm(root11, True)
+            today = "2026-12-15"
+            st = lambda: graphmd.Store(root11, today)  # noqa: E731
+            before = len(st().nodes)
+
+            key, _, _ = st().add_entity("people", "Priya Nair", "Backend engineer.", ["Priya"], ["role=backend engineer"])
+            assert key == "people/priya-nair" and len(st().nodes) == before + 1 and errors(root11) == [], errors(root11)
+            for bad in (("people", "Priya", "x"), ("squads", "Red", "x")):  # an alternative name in use; an unknown type
+                try:
+                    st().add_entity(*bad)
+                    raise AssertionError("should refuse %s" % (bad,))
+                except graphmd.Refused:
+                    pass
+
+            st().add_link("priya-nair", "member_of", "teams/payments", graphmd.make_details("2026-01-12"))
+            assert errors(root11) == [], errors(root11)
+            assert ("people/priya-nair", "member_of", "teams/payments") in [e[:3] for e in edges(root11)]
+            for args in (("teams/payments", "member_of", "priya-nair"),   # wrong direction
+                         ("priya-nair", "owned_by", "teams/payments"),    # wrong types
+                         ("priya-nair", "no_such", "teams/payments")):    # not declared
+                try:
+                    st().add_link(*args, {})
+                    raise AssertionError("should refuse %s" % (args,))
+                except graphmd.Refused:
+                    pass
+            try:
+                st().add_link("priya-nair", "member_of", "teams/payments", graphmd.make_details("2026-01-12"))
+                raise AssertionError("should refuse a duplicate")
+            except graphmd.Refused:
+                pass
+
+            st().end_link("priya-nair", "member_of", "teams/payments", "2026-06-30")
+            assert errors(root11) == [], errors(root11)
+            line = [f for f in st().node("priya-nair").facts if f.kind == "edge"][0]
+            assert line.ended and line.details["range"] == "2026-01-12/2026-06-30", line.text
+            assert [n.id for n, _ in st().query(rel="member_of", to="teams/payments", on="2026-03")].count("people/priya-nair") == 1
+            assert [n.id for n, _ in st().query(rel="member_of", to="teams/payments", on="2026-09")].count("people/priya-nair") == 0
+
+            st().set_prop("priya-nair", "role", "tech lead", "2026-07-01")
+            assert errors(root11) == [], errors(root11)
+            assert [n.id for n, _ in st().query(prop="role=tech lead")] == ["people/priya-nair"]
+            store = st()   # the first role had no start date, so before its last day it only possibly held
+            assert store.query(prop="role=backend engineer", on="2026-02-01") == [] and \
+                [n.id for n, _ in store.possible] == ["people/priya-nair"], store.possible
+            assert [n.id for n, _ in st().query(prop="role=backend engineer", on="2026-06-30")] == ["people/priya-nair"]
+            assert st().query(prop="role=backend engineer") == []
+
+            st().add_link("priya-nair", "works_on", "projects/eta-v2", {})
+            st().correct_link("priya-nair", "works_on", "eta-v2", "wrong project")
+            assert errors(root11) == [], errors(root11)
+            assert "people/priya-nair" not in [n.id for n, _ in st().query(rel="works_on", to="projects/eta-v2", on="2026-12-01")], \
+                "a fact marked ! never held"
+
+            st().rename("priya-nair", "Priya Nair-Shah")
+            assert errors(root11) == [], errors(root11)
+            assert [n.id for n, _ in st().query(name="priya nair")] == ["people/priya-nair"], "the old name still finds it"
+            assert st().lookup("Priya") == "people/priya-nair"
+            print("ok  add, edit and query on a store with a %s: valid after each change" % label)
+
+        # 15. query follows a relationship through several steps, limits the candidates and takes several keys.
+        build.SPLIT_INDEX, build.SPLIT_AT = False, build.SPLIT_AT
+        root12 = os.path.join(tmp, "query-more")
+        write_gm(root12, True)
+        st = graphmd.Store(root12, "2026-12-15")
+        ids = lambda **kw: [n.id for n, _ in st.query(**kw)]  # noqa: E731
+        every = ["services/billing-api", "services/customer-portal", "services/invoice-worker", "services/ledger-service"]
+        assert ids(rel="depends_on", to="datastores/ledger-db", transitive=True) == every
+        assert ids(rel="depends_on", to="datastores/ledger-db") == ["services/ledger-service"], "one step by default"
+        assert ids(rel="depends_on", to="Ledger database", depth=1) == ["services/ledger-service"]
+        assert ids(rel="depends_on", to="datastores/ledger-db", depth=2) == \
+            ["services/billing-api", "services/invoice-worker", "services/ledger-service"]
+        assert ids(rel="depends_on", to="datastores/ledger-db", transitive=True, prop="customer_facing=yes") == \
+            ["services/billing-api", "services/customer-portal"]
+        assert ids(within=",".join(every), prop="customer_facing=yes") == ["services/billing-api", "services/customer-portal"]
+        assert ids(rel="uses", to="services/billing-api,services/customer-portal") == \
+            sorted(set(ids(rel="uses", to="services/billing-api")) | set(ids(rel="uses", to="services/customer-portal")))
+        assert ids(rel="depends_on", frm="services/driver-app-backend", transitive=True), "follows dependencies forward"
+        assert "datastores/ledger-db" not in ids(rel="depends_on", frm="services/driver-app-backend", transitive=True)
+        for bad in (dict(transitive=True), dict(rel="depends_on", transitive=True),
+                    dict(rel="depends_on", to="services/api-gateway", frm="services/billing-api", transitive=True),
+                    dict(rel="depends_on", to="services/api-gateway", depth=0)):
+            try:
+                st.query(**bad)
+                raise AssertionError("should refuse %s" % (bad,))
+            except graphmd.Refused:
+                pass
+        # A relationship that loops back must end the search, and the start is not its own result.
+        graphmd.Store(root12, "2026-12-15").add_link("services/auth-service", "depends_on", "services/api-gateway", {})
+        loop = [n.id for n, _ in graphmd.Store(root12, "2026-12-15").query(
+            rel="depends_on", to="services/api-gateway", transitive=True)]
+        assert "services/auth-service" in loop and "services/api-gateway" not in loop, loop
+        print("ok  query follows a relationship through several steps, limits it to a set and takes several keys")
+
+        # 16. query counts relationships and filters on a property of the far end.
+        st = graphmd.Store(root12, "2026-12-15")
+        top = st.query(folder="teams", count_in="member_of", sort="count", top=3)
+        want = sorted(((sum(1 for x, r, d, f, u in world_E() if r == "member_of" and d == t and u is None), t)
+                       for t in [n for n in graphmd.Store(root12).nodes if n.startswith("teams/")]), key=lambda kv: (-kv[0], kv[1]))[:3]
+        assert [(st.counts[n.id], n.id) for n, _ in top] == want, (top, want)
+        assert [n.id for n, _ in st.query(folder="people", count_in="managed_by", min_count=2)] == \
+            ["people/hannah-brooks", "people/paulo-mendes", "people/yuki-sato"]
+        sev1 = [i for i in N if i.startswith("incidents/") and any(p[0] == "severity" and p[1] == "sev1" for p in N[i]["props"])]
+        who = {x for x, r, d, f, u in world_E() if r == "responded_to" and d in sev1 and u is None}
+        got = [n.id for n, _ in st.query(folder="people", rel="responded_to", to_prop="severity=sev1")]
+        assert got == sorted(build.key(p) for p in who), got
+        cmd = {d for x, r, d, f, u in world_E() if r == "commanded_by" and x in sev1 and u is None}
+        got = [n.id for n, _ in st.query(folder="people", rel="commanded_by", from_prop="severity=sev1")]
+        assert got == sorted(build.key(p) for p in cmd), got
+        for bad in (dict(sort="count"), dict(top=3), dict(to_prop="x=1"), dict(count_in="a", count_out="b"),
+                    dict(rel="depends_on", to="services/api-gateway", transitive=True, to_prop="x")):
+            try:
+                st.query(**bad)
+                raise AssertionError("should refuse %s" % (bad,))
+            except graphmd.Refused:
+                pass
+        print("ok  query counts relationships, sorts and trims by count, and filters on a property of the far end")
     finally:
         build.SPLIT_INDEX, build.SPLIT_AT = split
         shutil.rmtree(tmp)
