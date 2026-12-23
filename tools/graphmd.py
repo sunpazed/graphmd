@@ -30,6 +30,9 @@ Options:
                       does not add them
   --today=YYYY-MM-DD  the date used to find facts whose end date has passed
 
+For add, edit and query, --write-once, --today and --no-check may come before the
+subcommand or after the leaf command (for example, `add entity` or `edit end`).
+
 Only the Python standard library is used. Works on Python 3.9+.
 """
 
@@ -102,6 +105,7 @@ class Fact:
         self.key = self.value = None
         self.details = {}
         self.bad_dates = []
+        self.detail_notes = []
         body = text[2:].strip()
         self.ended = body.startswith("~~")
         if self.ended:
@@ -113,7 +117,7 @@ class Fact:
             self.rel, self.arrow, self.target = m.group("rel"), m.group("arrow"), nfc(m.group("target").strip())
             groups = re.findall(r"\(([^()]*)\)", m.group("tail"))
             if groups:
-                self.details, self.bad_dates = parse_details(", ".join(groups), lenient=True)
+                self.details, self.bad_dates, self.detail_notes = parse_details(", ".join(groups), lenient=True)
             return
         # On other lines, brackets hold details only if everything in them is a detail: `(Payments)` is text.
         m = TAIL_RE.match(body)
@@ -121,7 +125,7 @@ class Fact:
             details = parse_details(m.group("details"))
             if details is not None:
                 body = m.group("body")
-                self.details, self.bad_dates = details
+                self.details, self.bad_dates, self.detail_notes = details
         m = NAME_RE.match(body)
         if m:
             self.key, self.value = m.group("word"), m.group("value").strip()
@@ -156,16 +160,19 @@ class Fact:
 
 
 def parse_details(text, lenient=False):
-    """'2022-02-01/2024-09-30, role: reviewer, ! typo' -> (details, bad dates).
+    """'2022-02-01/2024-09-30, role: reviewer, ! typo' -> (details, bad dates, notes).
 
     Returns None when the brackets are not details, for example '(Payments)'. With lenient
     (after a relationship's link), other words are kept as a note on the fact instead.
-    The keys `from` and `until` hold the first and last days of the range."""
-    out, bad = {}, []
+    The keys `from` and `until` hold the first and last days of the range. Notes flag
+    duplicate keys (the last value wins) and an unbalanced double quote."""
+    out, bad, notes, seen_keys = {}, [], [], set()
     bang = outside_quotes(text, "!")   # `!` and its reason come last; a `!` inside quotes is part of a value
     if bang is not None:
         out["!"] = text[bang + 1:].strip()
         text = text[:bang]
+    if text.count('"') % 2:
+        notes.append("unbalanced double quote in the details")
     for part in split_details(text):
         r = RANGE_RE.match(part)
         if r and (r.group("start") or r.group("end")) and "range" not in out:
@@ -187,6 +194,9 @@ def parse_details(text, lenient=False):
             continue
         kv = DETAIL_KV_RE.match(part)
         if kv:
+            if kv.group("key") in seen_keys:
+                notes.append("detail key '%s' is given more than once; the last value wins" % kv.group("key"))
+            seen_keys.add(kv.group("key"))
             out[kv.group("key")] = kv.group("value").strip()
             continue
         if not lenient:
@@ -195,7 +205,7 @@ def parse_details(text, lenient=False):
             out["range"] = part
             continue
         out.setdefault("text", []).append(part)
-    return out, bad
+    return out, bad, notes
 
 
 def outside_quotes(text, char):
@@ -271,7 +281,10 @@ def last_day(text):
         return text + "-12-31"
     if text.count("-") == 1:
         y, m = int(text[:4]), int(text[5:7])
-        nxt = datetime.date(y + (m == 12), m % 12 + 1, 1)
+        try:
+            nxt = datetime.date(y + (m == 12), m % 12 + 1, 1)
+        except ValueError:
+            raise Refused("'%s' is out of range" % text)
         return (nxt - datetime.timedelta(days=1)).isoformat()
     return text
 
@@ -572,6 +585,8 @@ class Store:
 
     def _check_dates(self, f, where):
         d = f.details
+        for note in f.detail_notes:
+            self.problem("warning", where, f.line_no, note)
         for bad in f.bad_dates:
             self.problem("error", where, f.line_no, "'%s' is not a date like 2024-06-30" % bad)
         if f.bad_dates:
@@ -745,7 +760,8 @@ class Store:
         folder      the type folder
         prop        'key' or 'key=value': a property that held on the day
         rel         a relationship name; with `to`, entities that have it towards any of those entities;
-                    with `frm`, entities that any of those entities has it towards
+                    with `frm`, entities that any of those entities has it towards.
+                    Without `rel`, `to` and `frm` match any relationship
         to, frm     keys or names, one or several separated by commas
         transitive  follow `rel` through any number of steps from `to` or `frm`, not just one
         depth       at most this many steps (implies transitive)
@@ -776,6 +792,10 @@ class Store:
             if depth < 1:
                 raise Refused("--depth is at least 1")
             transitive = True
+        if top is not None and top < 0:
+            raise Refused("--top is at least 0")
+        if min_count is not None and min_count < 0:
+            raise Refused("--min-count is at least 0")
         if transitive and not (rel and bool(to) != bool(frm)):
             raise Refused("--transitive follows one relationship from --to or from --from: give --rel and one of them")
         if transitive and (to_prop or from_prop):
@@ -899,6 +919,8 @@ class Store:
         for text in [name] + list(akas):
             if ": " in text or " = " in text:
                 raise Refused("a name cannot contain ': ' or ' = ': '%s'" % text)
+            if "\n" in text:
+                raise Refused("a name is one line: '%s'" % text)
         if "\n" in summary:
             raise Refused("the summary is one line")
         for n in self.nodes.values():
@@ -907,7 +929,7 @@ class Store:
                 raise Refused("[[%s]] already has the name '%s'; use it, or pass --force to add a separate entity"
                               % (n.id, same[0]))
         key = nfc(key) if key else "%s/%s" % (folder, make_key(name))
-        if not key.startswith(folder + "/") or key.count("/") != 1 or "." in key or key.split("/")[1].startswith("_"):
+        if not key.startswith(folder + "/") or key.count("/") != 1 or "." in key or not key.split("/")[1] or key.split("/")[1].startswith("_"):
             raise Refused("'%s' is not a key under %s/" % (key, folder))
         if key.casefold() in [k.casefold() for k in list(self.nodes) + list(self.files)]:
             raise Refused("key %s is taken; pass --key with a distinguishing word, such as %s-2"
@@ -918,8 +940,10 @@ class Store:
         lines += ["- aka = " + a for a in akas]
         for p in props:
             k, sep, v = p.partition("=")
-            if not sep or not k.strip() or not v.strip() or " " in k.strip():
-                raise Refused("a property is key=value, with no spaces in the key: '%s'" % p)
+            if not sep or not k.strip() or not v.strip() or " " in k.strip() or ":" in k.strip():
+                raise Refused("a property is key=value, with no spaces or ':' in the key: '%s'" % p)
+            if "\n" in v:
+                raise Refused("a property value is one line: '%s'" % p)
             if known and k.strip() not in known:
                 warnings.append("property '%s' is not listed for %s/ in README.md" % (k.strip(), folder))
             lines.append("- %s: %s" % (k.strip(), v.strip()))
@@ -965,14 +989,17 @@ class Store:
             append_fact(path, line)
         return [(os.path.relpath(p, self.root), l) for p, l in edits]
 
-    def _find_edge(self, src, rel, dst, need_open, mirrored):
+    def _find_edge(self, src, rel, dst, need_open, mirrored, start=None):
+        if start is not None and not valid_date(start):
+            raise Refused("'%s' is not a date like 2024-06-30" % start)
         a, b = self.lookup(src), self.lookup(dst)
         pairs = [(a, b), (b, a)] if rel in self.symmetric else [(a, b)]
         for x, y in pairs:
             found = [f for f in self.nodes[x].facts if f.kind == "edge" and f.rel == rel and f.target == y
-                     and f.arrow in ("->", "<->") and not f.wrong and (f.current or not need_open)]
+                     and f.arrow in ("->", "<->") and not f.wrong and (f.current or not need_open)
+                     and (start is None or f.details.get("from") == start)]
             if len(found) > 1:
-                raise Refused("more than one line matches; give --from to pick one:\n  " + "\n  ".join(f.text for f in found))
+                raise Refused("more than one line matches; give --from with the start date, exactly as written, to pick one:\n  " + "\n  ".join(f.text for f in found))
             if found:
                 f = found[0]
                 mirror = [g for g in self.nodes[y].facts if g.kind == "edge" and g.rel == rel and g.target == x
@@ -980,20 +1007,23 @@ class Store:
                 if mirrored and not mirror:
                     raise Refused("the other end of '%s' is missing or differs; run 'fix' or 'check' first" % f.text)
                 return f, (mirror[0] if mirror else None)
-        raise Refused("no %s relationship %s %s %s" % ("current" if need_open else "such", a, rel, b))
+        raise Refused("no %s relationship %s %s %s%s" % ("current" if need_open else "such", a, rel, b,
+                                                         (" starting " + start) if start else ""))
 
-    def end_link(self, src, rel, dst, until=None, mirrored=True):
-        """Strike out a relationship at both ends and record its last day, or leave the end empty if unknown."""
-        f, g = self._find_edge(src, rel, dst, True, mirrored)
+    def end_link(self, src, rel, dst, until=None, mirrored=True, start=None):
+        """Strike out a relationship at both ends and record its last day, or leave the end empty if unknown.
+        `start`, if given, is the recorded start date that picks one line when several match."""
+        f, g = self._find_edge(src, rel, dst, True, mirrored, start=start)
         d = dict(f.details)
         if f.details.get("on"):
             raise Refused("a single-date fact is a record of what happened; it is not ended")
         d["range"] = ended_range(f.details, until)
         return self._rewrite_edge(f, g, True, d)
 
-    def correct_link(self, src, rel, dst, reason, mirrored=True):
-        """Mark a relationship as never true at both ends: struck out, dates kept, '! reason' added."""
-        f, g = self._find_edge(src, rel, dst, False, mirrored)
+    def correct_link(self, src, rel, dst, reason, mirrored=True, start=None):
+        """Mark a relationship as never true at both ends: struck out, dates kept, '! reason' added.
+        `start`, if given, is the recorded start date that picks one line when several match."""
+        f, g = self._find_edge(src, rel, dst, False, mirrored, start=start)
         if not reason.strip():
             raise Refused("say why it was wrong")
         d = dict(f.details)
@@ -1012,8 +1042,8 @@ class Store:
         """Give a property a new value. The current value is struck out and ends the day before `start`."""
         node = self.node(key)
         value = value.strip()
-        if not value or " " in prop:
-            raise Refused("a property has a name without spaces and a value")
+        if not value or "\n" in value or " " in prop or ":" in prop or "=" in prop:
+            raise Refused("a property has a name without spaces, ':' or '=', and a one-line value")
         if start and not valid_date(start):
             raise Refused("'%s' is not a date like 2024-06-30" % start)
         cur = [f for f in node.facts if f.kind == "prop" and f.key == prop and f.current and not f.wrong]
@@ -1053,7 +1083,9 @@ class Store:
         old = node.title
         if ": " in new_name or " = " in new_name:
             raise Refused("a name cannot contain ': ' or ' = '")
-        if new_name == old:
+        if "\n" in new_name:
+            raise Refused("a name is one line")
+        if new_name.casefold() == (old or "").casefold():
             raise Refused("that is already its name")
         for n in self.nodes.values():
             if n.id != node.id and new_name.casefold() in [x.casefold() for x in [n.title or ""] + n.other_names()]:
@@ -1062,6 +1094,9 @@ class Store:
             lines = fh.read().split("\n")
         at = next(i for i, l in enumerate(lines) if l.startswith("# "))
         lines[at] = "# " + new_name
+        # The new name may already be an alternative name; drop that line so it is not duplicated.
+        lines = [l for i, l in enumerate(lines) if i == at or not re.match(r"^- aka = (.+)$", l)
+                 or l[8:].strip().casefold() != new_name.casefold()]
         write_text(node.path, "\n".join(lines))
         written = [(os.path.relpath(node.path, self.root), "# " + new_name)]
         if old and old.casefold() not in [x.casefold() for x in node.other_names()]:
@@ -1104,7 +1139,10 @@ def make_key(name):
 
 
 def day_before(text):
-    return (datetime.date.fromisoformat(first_day(text)) - datetime.timedelta(days=1)).isoformat()
+    try:
+        return (datetime.date.fromisoformat(first_day(text)) - datetime.timedelta(days=1)).isoformat()
+    except (ValueError, OverflowError):
+        raise Refused("there is no day before %s" % text)
 
 
 def ended_range(details, until):
@@ -1120,7 +1158,7 @@ def ended_range(details, until):
 
 def make_details(start=None, until=None, text=None):
     """Details for a new fact from --from, --until and --details 'role: reviewer, met at university'."""
-    d, bad = parse_details(text, lenient=True) if text else ({}, [])
+    d, bad, _notes = parse_details(text, lenient=True) if text else ({}, [], [])
     if bad:
         raise Refused("'%s' is not a date like 2024-06-30" % bad[0])
     if start or until:
@@ -1268,8 +1306,10 @@ def run_change(argv):
 
     edit = sub.add_parser("edit").add_subparsers(dest="what", required=True)
     c = command(edit, "end", "src", "rel", "dst")
+    c.add_argument("--from", dest="start", help="recorded start date, to pick one line when several match")
     c.add_argument("--until", help="last day it was true; leave out if unknown")
     c = command(edit, "correct", "src", "rel", "dst")
+    c.add_argument("--from", dest="start", help="recorded start date, to pick one line when several match")
     c.add_argument("--reason", required=True)
     c = command(edit, "set", "key", "prop", "value")
     c.add_argument("--from", dest="start", help="first day of the new value")
@@ -1280,10 +1320,10 @@ def run_change(argv):
     c = command(sub, "query")
     c.add_argument("--name")
     c.add_argument("--type")
-    c.add_argument("--prop", help="key or key=value")
+    c.add_argument("--prop", help="key or key=value; a key alone matches any value")
     c.add_argument("--rel")
-    c.add_argument("--to", help="entities with --rel towards this entity (several: separate with commas)")
-    c.add_argument("--from", dest="frm", help="entities that this entity has --rel towards (several: separate with commas)")
+    c.add_argument("--to", help="entities with --rel towards this entity (several: separate with commas); without --rel, any relationship")
+    c.add_argument("--from", dest="frm", help="entities that this entity has --rel towards (several: separate with commas); without --rel, any relationship")
     c.add_argument("--transitive", action="store_true",
                    help="follow --rel through any number of steps, not just one, from --to or --from")
     c.add_argument("--depth", type=int, help="at most this many steps (implies --transitive)")
@@ -1312,6 +1352,7 @@ def run_change(argv):
             if within == "-":   # keys from another query's output: the first word of each line that is not indented
                 within = ",".join(l.split()[0] for l in sys.stdin if l.strip() and not l.startswith(" "))
                 if not within:
+                    print("no keys on standard input", file=sys.stderr)
                     return 1
             hits = store.query(a.name, a.type, a.prop, a.rel, a.to, a.frm, a.on, a.transitive, a.depth, within,
                                a.to_prop, a.from_prop, a.count_in, a.count_out, a.min_count, a.sort, a.top,
@@ -1340,9 +1381,9 @@ def run_change(argv):
         elif a.cmd == "add":
             written = store.add_link(a.src, a.rel, a.dst, make_details(a.start, a.until, a.details), mirrored)
         elif a.what == "end":
-            written = store.end_link(a.src, a.rel, a.dst, a.until, mirrored)
+            written = store.end_link(a.src, a.rel, a.dst, a.until, mirrored, start=a.start)
         elif a.what == "correct":
-            written = store.correct_link(a.src, a.rel, a.dst, a.reason, mirrored)
+            written = store.correct_link(a.src, a.rel, a.dst, a.reason, mirrored, start=a.start)
         elif a.what == "set":
             written, warnings = store.set_prop(a.key, a.prop, a.value, a.start, a.old, a.add)
         else:
@@ -1361,7 +1402,11 @@ def run_change(argv):
 
 
 def main(argv):
-    if len(argv) > 1 and argv[1] in ("add", "edit", "query"):
+    # Global flags may come before the subcommand: --today takes a separate value, the rest do not.
+    i = 1
+    while i < len(argv) and argv[i].startswith("-"):
+        i += 2 if argv[i] == "--today" else 1
+    if i < len(argv) and argv[i] in ("add", "edit", "query"):
         return run_change(argv)
     mirrored = "--write-once" not in argv
     today = next((a.split("=", 1)[1] for a in argv if a.startswith("--today=")), None)
