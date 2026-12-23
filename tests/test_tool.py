@@ -558,6 +558,214 @@ def main():
             except graphmd.Refused:
                 pass
         print("ok  query counts relationships, sorts and trims by count, and filters on a property of the far end")
+
+        # 17. Edge cases in the helper: empty keys, several matching lines, date boundaries,
+        # flags before the subcommand, and the kept behaviours of query without --rel.
+        root13 = os.path.join(tmp, "edge-cases")
+        write_gm(root13, True)
+        st13 = lambda: graphmd.Store(root13, "2026-12-15")  # noqa: E731
+        for bad in (("people", "!!!", "Punctuation only."),):
+            try:
+                st13().add_entity(*bad)
+                raise AssertionError("should refuse %s" % (bad,))
+            except graphmd.Refused:
+                pass
+        try:
+            st13().add_entity("people", "Slash Key", "x", key="people/")
+            raise AssertionError("should refuse an empty key slug")
+        except graphmd.Refused:
+            pass
+        try:
+            st13().add_entity("people", "Bad Prop", "x", props=["a:b=1"])
+            raise AssertionError("should refuse a ':' in a property key")
+        except graphmd.Refused:
+            pass
+        for args, kwargs in [
+                (("people", "Bad Name\n", "x"), {}),
+                (("people", "Bad Summary", "x\n"), {}),
+                (("people", "Bad Aka", "x"), {"akas": ["Bad\n"]}),
+                (("people", "Bad Prop Key", "x"), {"props": ["a\nb=1"]}),
+                (("people", "Bad Prop Value", "x"), {"props": ["a=b\n"]}),
+                (("people", "Bad Prop Tab", "x"), {"props": ["a\tb=1"]})]:
+            try:
+                st13().add_entity(*args, **kwargs)
+                raise AssertionError("should refuse %s %s" % (args, kwargs))
+            except graphmd.Refused:
+                pass
+        try:
+            graphmd.make_details(text="role: lead\n")
+            raise AssertionError("should refuse multiline details")
+        except graphmd.Refused:
+            pass
+        assert graphmd.period("9999-12") == ("9999-12-01", "9999-12-31")
+        try:
+            graphmd.day_before("0001-01-01")
+            raise AssertionError("should refuse a day before the supported calendar")
+        except graphmd.Refused:
+            pass
+        for bad in (dict(top=-1), dict(count_in="member_of", min_count=-1)):
+            try:
+                st13().query(**bad)
+                raise AssertionError("should refuse %s" % (bad,))
+            except graphmd.Refused:
+                pass
+        # Two lines for the same relationship, distinguished by --from.
+        st13().add_entity("people", "Test Person", "Edge-case test.", ["TP"], ["role=tester"])
+        for prop, value in (("a\nb", "x"), ("role\n", "x"), ("role", "reviewer\n"), ("", "x")):
+            try:
+                st13().set_prop("test-person", prop, value)
+                raise AssertionError("should refuse property %r=%r" % (prop, value))
+            except graphmd.Refused:
+                pass
+        st13().add_link("test-person", "member_of", "teams/payments", graphmd.make_details("2024-01-01"))
+        st13().add_link("test-person", "member_of", "teams/payments", graphmd.make_details("2024-02-01"))
+        try:
+            st13().end_link("test-person", "member_of", "teams/payments", "2026-01-01")
+            raise AssertionError("should refuse to end several matching lines")
+        except graphmd.Refused:
+            pass
+        with contextlib.redirect_stdout(io.StringIO()):
+            assert graphmd.main(["graphmd.py", "edit", "end", root13, "test-person", "member_of", "teams/payments",
+                                 "--from", "2024-02-01", "--until", "2026-01-01"]) == 0
+        ended = [f for f in st13().node("test-person").facts if f.kind == "edge" and f.ended]
+        assert len(ended) == 1 and ended[0].details["range"] == "2024-02-01/2026-01-01", ended
+        try:
+            st13().set_prop("test-person", "role", "reviewer", "0001-01-01")
+            raise AssertionError("should refuse a start with no day before it")
+        except graphmd.Refused:
+            pass
+        # Global flags before the subcommand.
+        with contextlib.redirect_stdout(io.StringIO()):
+            assert graphmd.main(["graphmd.py", "--today=2026-01-01", "add", "entity", root13, "people", "Flag Test",
+                                 "--summary", "Flags before the subcommand."]) == 0
+        assert "people/flag-test" in st13().nodes
+        # The spec does not define promoting an existing alternative name; refuse without writing.
+        st13().add_entity("people", "Rename Me", "Rename test.", ["RM"])
+        path = os.path.join(root13, "people/rename-me.md")
+        with open(path, encoding="utf-8") as fh:
+            before = fh.read()
+        try:
+            st13().rename("rename-me", "RM")
+            raise AssertionError("should refuse to promote an alternative name")
+        except graphmd.Refused:
+            pass
+        with open(path, encoding="utf-8") as fh:
+            assert fh.read() == before
+        node = st13().node("rename-me")
+        assert node.title == "Rename Me" and node.other_names() == ["RM"], (node.title, node.other_names())
+        for bad in ("", "\n", "New Name\n"):
+            try:
+                st13().rename("rename-me", bad)
+                raise AssertionError("should refuse rename to %r" % bad)
+            except graphmd.Refused:
+                pass
+        assert st13().node("rename-me").title == "Rename Me"
+        assert errors(root13) == [], errors(root13)
+        # Every alternative-name syntax is recognised for that refusal, without editing the file.
+        for label, alias, alias_line in (("optional", "ON", "- = ON"), ("translated", "TN", "- 別名 = TN")):
+            key = "people/" + label + "-name"
+            st13().add_entity("people", label + " Name", "Rename test.", [alias], key=key)
+            path = os.path.join(root13, key + ".md")
+            edit(path, lambda t: t.replace("- aka = " + alias, alias_line))
+            with open(path, encoding="utf-8") as fh:
+                before = fh.read()
+            try:
+                st13().rename(key, alias)
+                raise AssertionError("should refuse to promote %s" % alias)
+            except graphmd.Refused:
+                pass
+            with open(path, encoding="utf-8") as fh:
+                assert fh.read() == before, label
+            node = st13().node(key)
+            assert node.title == label + " Name" and node.other_names() == [alias], (label, node.other_names())
+        # An ordinary rename retains the old name before free text and leaves free text untouched.
+        st13().add_entity("people", "Free Text", "Free text test.", key="people/free-text")
+        path = os.path.join(root13, "people/free-text.md")
+        with open(path, "a", encoding="utf-8") as fh:
+            fh.write("\n## Notes\n\n- aka = FT\n")
+        st13().rename("free-text", "Free Text Renamed")
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+        before_notes, notes = text.split("## Notes", 1)
+        assert "- aka = Free Text" in before_notes, text
+        assert "- aka = FT" in notes, text
+        node = st13().node("free-text")
+        assert node.title == "Free Text Renamed" and node.other_names() == ["Free Text"], node.other_names()
+        # The same refusal applies to an alternative name in a continuation file, without edits.
+        st13().add_entity("people", "Continue Me", "Continuation test.", key="people/continue-me")
+        main = os.path.join(root13, "people/continue-me.md")
+        continuation = os.path.join(root13, "people/continue-me.names.md")
+        with open(main, "a", encoding="utf-8") as fh:
+            fh.write("- [[people/continue-me.names]]\n")
+        with open(continuation, "w", encoding="utf-8") as fh:
+            fh.write("# Continue Me: names\n\n- = CM\n")
+        with open(main, encoding="utf-8") as fh:
+            before_main = fh.read()
+        with open(continuation, encoding="utf-8") as fh:
+            before_continuation = fh.read()
+        try:
+            st13().rename("continue-me", "CM")
+            raise AssertionError("should refuse to promote a continuation-file alias")
+        except graphmd.Refused:
+            pass
+        with open(main, encoding="utf-8") as fh:
+            assert fh.read() == before_main
+        with open(continuation, encoding="utf-8") as fh:
+            assert fh.read() == before_continuation
+        node = st13().node("continue-me")
+        assert node.title == "Continue Me" and node.other_names() == ["CM"], node.other_names()
+        assert errors(root13) == [], errors(root13)
+        # Kept behaviours: --to without --rel matches any relationship; a bare query lists
+        # every entity; a property key alone matches any value.
+        st12 = graphmd.Store(root12, "2026-12-15")
+        ids12 = lambda **kw: [n.id for n, _ in st12.query(**kw)]  # noqa: E731
+        any_rel = set()
+        for r in st12.rels:
+            any_rel |= set(ids12(rel=r, to="datastores/ledger-db"))
+        assert ids12(to="datastores/ledger-db") == sorted(any_rel)
+        assert len(ids12()) == len([n for n in st12.nodes.values() if not n.merged_into()])
+        assert "people/ruth-abara" in ids12(prop="role")
+        # Duplicate detail keys and unbalanced quotes are warnings, not silent losses.
+        assert graphmd.parse_details("role: lead, role: senior", lenient=True)[2]
+        assert graphmd.parse_details('met at "uni, hall, role: lead', lenient=True)[2]
+        fact = graphmd.Fact(st13().node("test-person"), 99, "- role: lead (role: a, role: b)")
+        assert fact.detail_notes and fact.details["role"] == "b", (fact.detail_notes, fact.details)
+        for text in ("role: lead, role: senior", 'met at "uni'):
+            try:
+                graphmd.make_details(text=text)
+                raise AssertionError("should refuse ambiguous details %r" % text)
+            except graphmd.Refused:
+                pass
+        root16 = os.path.join(tmp, "detail-write")
+        write_gm(root16, True)
+        st16 = lambda: graphmd.Store(root16, "2026-12-15")  # noqa: E731
+        st16().add_entity("people", "Details Test", "Details test.", key="people/details-test")
+        st16().add_entity("teams", "Details Team", "Details team.", key="teams/details-team")
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = graphmd.main(["graphmd.py", "add", "link", root16, "people/details-test", "member_of",
+                                 "teams/details-team", "--details", "role: lead, role: senior",
+                                 "--today", "2026-12-15"])
+        assert code == 1 and "more than once" in err.getvalue(), (code, out.getvalue(), err.getvalue())
+        assert not any(f.kind == "edge" for f in st16().node("people/details-test").facts)
+        assert not any(f.kind == "edge" for f in st16().node("teams/details-team").facts)
+        root14 = os.path.join(tmp, "empty-title")
+        write_gm(root14, True)
+        edit(os.path.join(root14, "people/alice-chen.md"), lambda t: t.replace("# Alice Chen", "# ", 1))
+        probs = graphmd.Store(root14, "2026-12-15").check()
+        assert any("empty '# ' title" in p[3] for p in probs), probs
+        root15 = os.path.join(tmp, "date-boundary-check")
+        shutil.copytree(os.path.join(HERE, "..", "examples", "company-memory"), root15)
+        for name in ("people/alice-chen.md", "teams/payments.md"):
+            edit(os.path.join(root15, name),
+                 lambda t: t.replace("2023-06-01/2027-01-03", "2023-06-01/9999-12", 1))
+        probs = graphmd.Store(root15, "2026-12-15").check()
+        assert not [p for p in probs if p[0] == "error"], probs
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            assert graphmd.main(["graphmd.py", "check", root15]) == 0
+        assert "out of range" not in out.getvalue(), (out.getvalue(), err.getvalue())
+        print("ok  edge cases: empty keys, --from, date boundaries, flag placement, kept query behaviours")
     finally:
         build.SPLIT_INDEX, build.SPLIT_AT = split
         shutil.rmtree(tmp)
