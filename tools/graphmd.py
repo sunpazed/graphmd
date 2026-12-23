@@ -50,6 +50,7 @@ ANY_LINK_RE = re.compile(LINK)
 NAME_RE = re.compile(r"^(?:(?P<word>[^\s=\[\]]+)\s+)?=\s+(?P<value>\S.*)$")     # - aka = Sammy, - = Sammy
 CONT_RE = re.compile(r"^" + LINK + r"$")                                         # - [[teams/platform.member_of]]
 PROP_RE = re.compile(r"^(?P<key>[^\s:=\[\]]+):\s+(?P<value>.+)$")
+PROP_KEY_RE = re.compile(r"^[^\s:=\[\]]+$")
 TAIL_RE = re.compile(r"^(?P<body>.*?)\s*\((?P<details>[^()]*)\)\s*$")
 EDGE_TAIL_RE = re.compile(r"^(?P<rel>[^\s\[\]~]+)\s+(?P<arrow><->|->|<-)\s+" + LINK + r"(?P<tail>.*)$")
 BRACKETS_RE = re.compile(r"^(?:\s*\([^()]*\))*\s*$")                                 # (role: baker) (2025-04/..)
@@ -87,6 +88,11 @@ def side_folders(side):
 
 def nfc(text):
     return unicodedata.normalize("NFC", text)
+
+
+def one_line(text, what):
+    if "\n" in text or "\r" in text:
+        raise Refused("%s is one line" % what)
 
 
 class Fact:
@@ -281,6 +287,8 @@ def last_day(text):
         return text + "-12-31"
     if text.count("-") == 1:
         y, m = int(text[:4]), int(text[5:7])
+        if (y, m) == (9999, 12):
+            return "9999-12-31"
         try:
             nxt = datetime.date(y + (m == 12), m % 12 + 1, 1)
         except ValueError:
@@ -494,6 +502,8 @@ class Store:
             folded[node.id.casefold()].append(node.id)
             if node.title is None:
                 self.problem("error", where, 1, "no '# Title' line")
+            elif not node.title:
+                self.problem("error", where, 1, "empty '# ' title")
             if self.types and node.type_folder not in self.types:
                 self.problem("error", where, 1, "folder '%s/' is not declared in README.md" % node.type_folder)
             if node.id not in self.index and not node.merged_into():
@@ -591,14 +601,17 @@ class Store:
             self.problem("error", where, f.line_no, "'%s' is not a date like 2024-06-30" % bad)
         if f.bad_dates:
             return
-        if d.get("from") and d.get("until") and first_day(d["from"]) > last_day(d["until"]):
-            self.problem("error", where, f.line_no, "starts after it ends")
-        if f.wrong and not f.ended:
-            self.problem("error", where, f.line_no, "a fact marked ! must be struck out")
-        if d.get("open") and f.ended and not f.wrong:
-            self.problem("error", where, f.line_no, "a struck-out fact cannot have an open end (/..) unless it is marked !")
-        if d.get("until") and not d.get("on") and not f.ended and last_day(d["until"]) < self.today:
-            self.problem("warning", where, f.line_no, "end date has passed but the fact is not struck out")
+        try:
+            if d.get("from") and d.get("until") and first_day(d["from"]) > last_day(d["until"]):
+                self.problem("error", where, f.line_no, "starts after it ends")
+            if f.wrong and not f.ended:
+                self.problem("error", where, f.line_no, "a fact marked ! must be struck out")
+            if d.get("open") and f.ended and not f.wrong:
+                self.problem("error", where, f.line_no, "a struck-out fact cannot have an open end (/..) unless it is marked !")
+            if d.get("until") and not d.get("on") and not f.ended and last_day(d["until"]) < self.today:
+                self.problem("warning", where, f.line_no, "end date has passed but the fact is not struck out")
+        except Refused as why:
+            self.problem("error", where, f.line_no, str(why))
 
     # ---------- repair ----------
     def fix(self, mirrored=True):
@@ -910,6 +923,8 @@ class Store:
 
     def add_entity(self, folder, name, summary, akas=(), props=(), key=None, force=False):
         """Create an entity file and its index entry. Returns the key and a list of (file, line) written."""
+        one_line(name, "a name")
+        one_line(summary, "the summary")
         folder, name, summary = nfc(folder).rstrip("/"), nfc(name.strip()), summary.strip()
         if self.types and folder not in self.types:
             raise Refused("'%s/' is not a type in README.md; declare it first. Types: %s"
@@ -917,12 +932,9 @@ class Store:
         if not name or not summary:
             raise Refused("an entity needs a name and a one-line summary")
         for text in [name] + list(akas):
+            one_line(text, "a name")
             if ": " in text or " = " in text:
                 raise Refused("a name cannot contain ': ' or ' = ': '%s'" % text)
-            if "\n" in text:
-                raise Refused("a name is one line: '%s'" % text)
-        if "\n" in summary:
-            raise Refused("the summary is one line")
         for n in self.nodes.values():
             same = [x for x in [n.title or ""] + n.other_names() if x.casefold() in [name.casefold()] + [a.casefold() for a in akas]]
             if same and not force:
@@ -940,13 +952,14 @@ class Store:
         lines += ["- aka = " + a for a in akas]
         for p in props:
             k, sep, v = p.partition("=")
-            if not sep or not k.strip() or not v.strip() or " " in k.strip() or ":" in k.strip():
+            one_line(k, "a property name")
+            one_line(v, "a property value")
+            k, v = k.strip(), v.strip()
+            if not sep or not PROP_KEY_RE.fullmatch(k) or not v:
                 raise Refused("a property is key=value, with no spaces or ':' in the key: '%s'" % p)
-            if "\n" in v:
-                raise Refused("a property value is one line: '%s'" % p)
-            if known and k.strip() not in known:
-                warnings.append("property '%s' is not listed for %s/ in README.md" % (k.strip(), folder))
-            lines.append("- %s: %s" % (k.strip(), v.strip()))
+            if known and k not in known:
+                warnings.append("property '%s' is not listed for %s/ in README.md" % (k, folder))
+            lines.append("- %s: %s" % (k, v))
         path = os.path.join(self.root, key + ".md")
         os.makedirs(os.path.dirname(path), exist_ok=True)
         write_text(path, "\n".join(lines).rstrip("\n") + "\n")
@@ -1041,8 +1054,9 @@ class Store:
     def set_prop(self, key, prop, value, start=None, old=None, add=False):
         """Give a property a new value. The current value is struck out and ends the day before `start`."""
         node = self.node(key)
+        one_line(value, "a property value")
         value = value.strip()
-        if not value or "\n" in value or " " in prop or ":" in prop or "=" in prop:
+        if not value or not PROP_KEY_RE.fullmatch(prop):
             raise Refused("a property has a name without spaces, ':' or '=', and a one-line value")
         if start and not valid_date(start):
             raise Refused("'%s' is not a date like 2024-06-30" % start)
@@ -1077,26 +1091,29 @@ class Store:
         return written, note
 
     def rename(self, key, new_name):
-        """Change the name line, keep the old name as an alternative name and update the index entry."""
+        """Change the name line, keep the old name as an alternative name and update the index entry.
+        Refuse to promote an existing alternative name: the store rules do not define that operation."""
         node = self.node(key)
+        one_line(new_name, "a name")
         new_name = nfc(new_name.strip())
         old = node.title
+        if not new_name:
+            raise Refused("an entity needs a name")
         if ": " in new_name or " = " in new_name:
             raise Refused("a name cannot contain ': ' or ' = '")
-        if "\n" in new_name:
-            raise Refused("a name is one line")
         if new_name.casefold() == (old or "").casefold():
             raise Refused("that is already its name")
         for n in self.nodes.values():
             if n.id != node.id and new_name.casefold() in [x.casefold() for x in [n.title or ""] + n.other_names()]:
                 raise Refused("[[%s]] already has the name '%s'" % (n.id, new_name))
+        promoted = [f for f in node.facts if f.kind == "name" and f.current
+                    and f.value.casefold() == new_name.casefold()]
+        if promoted:
+            raise Refused("'%s' is already an alternative name; promoting it is not defined by the store rules" % new_name)
         with open(node.path, encoding="utf-8") as fh:
             lines = fh.read().split("\n")
         at = next(i for i, l in enumerate(lines) if l.startswith("# "))
         lines[at] = "# " + new_name
-        # The new name may already be an alternative name; drop that line so it is not duplicated.
-        lines = [l for i, l in enumerate(lines) if i == at or not re.match(r"^- aka = (.+)$", l)
-                 or l[8:].strip().casefold() != new_name.casefold()]
         write_text(node.path, "\n".join(lines))
         written = [(os.path.relpath(node.path, self.root), "# " + new_name)]
         if old and old.casefold() not in [x.casefold() for x in node.other_names()]:
@@ -1158,9 +1175,13 @@ def ended_range(details, until):
 
 def make_details(start=None, until=None, text=None):
     """Details for a new fact from --from, --until and --details 'role: reviewer, met at university'."""
-    d, bad, _notes = parse_details(text, lenient=True) if text else ({}, [], [])
+    if text:
+        one_line(text, "details")
+    d, bad, notes = parse_details(text, lenient=True) if text else ({}, [], [])
     if bad:
         raise Refused("'%s' is not a date like 2024-06-30" % bad[0])
+    if notes:
+        raise Refused("; ".join(notes))
     if start or until:
         if d.get("range"):
             raise Refused("give dates with --from and --until, or inside --details, not both")
@@ -1223,7 +1244,8 @@ def append_fact(path, line):
         if l.startswith("- "):
             insert_at = i + 1
     if insert_at is None:
-        insert_at = len(lines)
+        # With no existing fact, insert before free text rather than after it.
+        insert_at = next((i for i, l in enumerate(lines) if l.startswith("## ")), len(lines))
         while insert_at > 0 and lines[insert_at - 1] == "":
             insert_at -= 1
     lines.insert(insert_at, line)
@@ -1402,6 +1424,14 @@ def run_change(argv):
 
 
 def main(argv):
+    try:
+        return _main(argv)
+    except Refused as why:
+        print("refused: %s" % why, file=sys.stderr)
+        return 1
+
+
+def _main(argv):
     # Global flags may come before the subcommand: --today takes a separate value, the rest do not.
     i = 1
     while i < len(argv) and argv[i].startswith("-"):
